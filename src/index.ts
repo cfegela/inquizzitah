@@ -1,9 +1,11 @@
 import qrcode from 'qrcode-generator';
 import { GameRoom } from './room';
+import { HostRegistry } from './hosts';
 
-export { GameRoom };
+export { GameRoom, HostRegistry };
 
 const ROOM_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const HOST_COOKIE = 'alt_host'; // anonymous per-browser id: each browser may host one active game at a time
 
 export default {
   async fetch(req, env): Promise<Response> {
@@ -11,16 +13,26 @@ export default {
     const path = url.pathname;
     let m: RegExpMatchArray | null;
 
-    // Create a room; the caller becomes its host.
+    // Create a room; the caller becomes its host. One active game per browser: if this browser is already
+    // hosting one, answer 409 with that game (so the host can return to it) unless {replace: true} is sent.
     if (path === '/api/rooms' && req.method === 'POST') {
-      const roomId = crypto.randomUUID();
-      const hostToken = crypto.randomUUID();
+      const body = (await req.json().catch(() => ({}))) as { replace?: unknown };
+      const existing = readCookie(req, HOST_COOKIE);
+      const hostId = existing && ROOM_RE.test(existing) ? existing : crypto.randomUUID();
+      let res: Response;
       try {
-        await room(env, roomId).init(roomId, hostToken);
+        const r = await env.HOSTS.get(env.HOSTS.idFromName(hostId)).create(body.replace === true);
+        res = r.ok
+          ? json({ roomId: r.roomId, hostToken: r.hostToken })
+          : json({ error: "You're already hosting a game.", roomId: r.roomId, hostToken: r.hostToken }, 409);
       } catch (e) {
-        return json({ error: e instanceof Error ? e.message : 'Could not create a game' }, 500);
+        res = json({ error: e instanceof Error ? e.message : 'Could not create a game' }, 500);
       }
-      return json({ roomId, hostToken });
+      if (hostId !== existing) {
+        const secure = url.protocol === 'https:' ? '; Secure' : '';
+        res.headers.append('Set-Cookie', `${HOST_COOKIE}=${hostId}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${secure}`);
+      }
+      return res;
     }
 
     if ((m = path.match(/^\/api\/rooms\/([^/]+)(\/qr\.svg)?$/)) && req.method === 'GET') {
@@ -40,6 +52,14 @@ export default {
     return env.ASSETS.fetch(req);
   },
 } satisfies ExportedHandler<Env>;
+
+function readCookie(req: Request, name: string): string | null {
+  for (const part of (req.headers.get('Cookie') ?? '').split(';')) {
+    const [k, ...v] = part.trim().split('=');
+    if (k === name) return v.join('=');
+  }
+  return null;
+}
 
 function room(env: Env, roomId: string) {
   return env.ROOMS.get(env.ROOMS.idFromName(roomId));

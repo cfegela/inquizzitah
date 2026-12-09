@@ -150,8 +150,8 @@ export class Countdown {
 }
 
 /**
- * Styled confirm dialog (replaces window.confirm). Resolves true if the user confirms.
- * Escape or clicking the backdrop cancels.
+ * Styled confirm dialog (replaces window.confirm). Resolves true for the confirm button, false for the cancel
+ * button, and null when dismissed with Escape or a click on the backdrop.
  */
 export function confirmModal({ title, message, confirmText = 'Confirm', cancelText = 'Cancel', danger = false }) {
   return new Promise((resolve) => {
@@ -172,11 +172,11 @@ export function confirmModal({ title, message, confirmText = 'Confirm', cancelTe
       resolve(ok);
     };
     const onKey = (e) => {
-      if (e.key === 'Escape') done(false);
+      if (e.key === 'Escape') done(null);
       e.stopPropagation(); // keep host keyboard shortcuts from firing behind the dialog
     };
     overlay.addEventListener('click', (e) => {
-      if (e.target === overlay) done(false);
+      if (e.target === overlay) done(null);
       const act = e.target.closest('[data-act]')?.dataset.act;
       if (act) done(act === 'yes');
     });

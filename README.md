@@ -5,12 +5,12 @@
 Multiplayer trivia for the Adirondack Land Trust holiday party. On the big screen, open alttrivia.org and click **Host a new game**. That creates a room and opens the host screen (`/host?room=<id>`) with a QR code and invite link. Players scan the QR code (or open the link), enter a name, wait in the lobby, and type free-text answers, which Workers AI judges.
 
 - **Worker + static assets**: `public/` holds the player phone page (`index.html`) and the host screen (`host.html`).
-- **Durable Object** (`src/room.ts`): one room per game, keyed by its id. It holds live game state and the WebSockets, and runs the 60-second timer as an alarm. The server clock is authoritative.
+- **Durable Objects**: `GameRoom` (`src/room.ts`) is one room per game, keyed by its id. It holds live game state and the WebSockets, and runs the 60-second timer as an alarm; the server clock is authoritative. `HostRegistry` (`src/hosts.ts`) is one per host browser and remembers the game it's hosting.
 - **D1**: question bank, plus a log of games, answers and final results.
 - **Workers AI** (`src/judge.ts`): exact and near-exact matches against `accepted` are scored instantly. Everything else goes to the AI in one batched call per question. If the AI fails, answers are marked "needs ruling" and the host clicks to decide.
 
 ## Game rules
-- **Rooms:** anyone can host; each game is its own room, so games never block each other. The host token is saved in that browser, so the host screen survives a refresh, and the landing page offers **Return to your game**.
+- **Rooms:** anyone can host; each game is its own room, so games never block each other. Each browser can host one active game at a time (tracked with an anonymous cookie); hosting again offers to return to the current game or end it and start a new one. The host token is saved in that browser, so the host screen survives a refresh, and the landing page offers **Return to your game**.
 - **Ending:** the host can press **End game** at any time. Every phone and host screen in that room goes to a "Game over" card with a button back home. Players can **Leave game** from their phone and rejoin later from the invite link as the same player. A player the host removes can't rejoin from that phone. Rooms are wiped automatically 24 hours after their last activity.
 - A refresh on a phone rejoins automatically (the player id is saved per room).
 - Up to 40 players. Late joiners are allowed (they start at 0).

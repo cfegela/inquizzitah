@@ -127,7 +127,7 @@ export class GameRoom extends DurableObject<Env> {
 
   async info() {
     const s = this.s;
-    return { exists: !!s, closed: s?.closed ?? false };
+    return { exists: !!s, closed: s?.closed ?? false, phase: s?.phase ?? null };
   }
 
   // ---------- WebSockets ----------

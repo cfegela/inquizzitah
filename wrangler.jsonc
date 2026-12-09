@@ -29,11 +29,18 @@
   // Answer judging.
   "ai": { "binding": "AI" },
 
-  // One Durable Object per game room: live state, WebSockets and the question timer.
+  // One Durable Object per game room (live state, WebSockets, question timer), and one per host browser
+  // (remembers its active game, so each person hosts one game at a time).
   "durable_objects": {
-    "bindings": [{ "name": "ROOMS", "class_name": "GameRoom" }]
+    "bindings": [
+      { "name": "ROOMS", "class_name": "GameRoom" },
+      { "name": "HOSTS", "class_name": "HostRegistry" }
+    ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["GameRoom"] },
+    { "tag": "v2", "new_sqlite_classes": ["HostRegistry"] }
+  ],
 
   "vars": {
     "AI_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",

@@ -55,16 +55,37 @@ async function showLanding() {
   }
 }
 
+const openHost = (roomId, hostToken) => {
+  hostStore.save(roomId, hostToken);
+  location.assign(`/host?room=${roomId}`);
+};
+
+const createRoom = (replace) =>
+  fetch('/api/rooms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ replace }) });
+
 $('#btn-host').onclick = async () => {
   const btn = $('#btn-host');
   btn.disabled = true;
   $('#landing-error').textContent = '';
   try {
-    const res = await fetch('/api/rooms', { method: 'POST' });
-    const data = await res.json();
+    let res = await createRoom(false);
+    let data = await res.json();
+    if (res.status === 409) {
+      // One game per person at a time: return to it, or end it and start fresh.
+      const choice = await confirmModal({
+        title: "You're already hosting a game",
+        message: 'You can host one game at a time. Return to it, or end it for everyone and start a new one.',
+        confirmText: 'End it and start new',
+        cancelText: 'Return to your game',
+        danger: true,
+      });
+      if (choice === null) return (btn.disabled = false);
+      if (choice === false) return openHost(data.roomId, data.hostToken);
+      res = await createRoom(true);
+      data = await res.json();
+    }
     if (!res.ok) throw new Error(data.error || 'Could not create a game');
-    hostStore.save(data.roomId, data.hostToken);
-    location.assign(`/host?room=${data.roomId}`);
+    openHost(data.roomId, data.hostToken);
   } catch (err) {
     $('#landing-error').textContent = err.message;
     btn.disabled = false;
