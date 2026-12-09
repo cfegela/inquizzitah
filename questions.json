@@ -1,0 +1,145 @@
+[
+  {
+    "category": "History",
+    "prompt": "Name the three villages that make up the Adirondacks' \"Tri-Lakes\" region.",
+    "answer": "Lake Placid, Saranac Lake and Tupper Lake",
+    "accepted": ["Lake Placid Saranac Lake Tupper Lake", "Placid Saranac Tupper"],
+    "notes": "All three must be named, in any order. 'Placid, Saranac, Tupper' is fine. Naming only two is incorrect."
+  },
+  {
+    "category": "Geology",
+    "prompt": "The Adirondacks are not part of the Appalachians. Geologically, the region is a large, roughly circular uplift of what shape?",
+    "answer": "A dome",
+    "accepted": ["dome", "Adirondack dome", "a dome"],
+    "notes": "Accept any answer that says dome, such as 'domed uplift' or 'uplifted dome'. 'Mountain range' or 'plateau' alone is incorrect."
+  },
+  {
+    "category": "Flora & Fauna",
+    "prompt": "What black-and-white diving bird, known for its eerie, wailing call, is the unofficial symbol of Adirondack lakes?",
+    "answer": "Common loon",
+    "accepted": ["loon", "common loon", "loons"],
+    "notes": "'Loon' is enough. 'Great northern diver' (the British name) is also correct."
+  },
+  {
+    "category": "History",
+    "prompt": "Lake Placid hosted the Winter Olympics twice. Name both years.",
+    "answer": "1932 and 1980",
+    "accepted": ["1932 1980", "1932 and 1980", "1980 and 1932", "1980 1932", "32 and 80"],
+    "notes": "Both years are required, in any order. '32 and '80 is fine."
+  },
+  {
+    "category": "Geology",
+    "prompt": "Lake Tear of the Clouds, the highest source of the Hudson River, sits on the slopes of New York's tallest peak. Name the peak.",
+    "answer": "Mount Marcy",
+    "accepted": ["Marcy", "Mt Marcy", "Mt. Marcy", "Mount Marcy", "Tahawus"],
+    "notes": "Its traditional name, Tahawus, is also correct."
+  },
+  {
+    "category": "Flora & Fauna",
+    "prompt": "Each spring, some High Peaks rock-climbing routes close to protect the cliff-nesting of which fast-diving bird of prey?",
+    "answer": "Peregrine falcon",
+    "accepted": ["peregrine", "peregrine falcon", "peregrine falcons", "peregrines"],
+    "notes": "'Falcon' alone is too vague, so mark it incorrect. 'Peregrine' alone is fine."
+  },
+  {
+    "category": "History",
+    "prompt": "In the 1880s, Dr. Edward Livingston Trudeau made Saranac Lake world-famous as a place to \"take the cure\" for which disease?",
+    "answer": "Tuberculosis",
+    "accepted": ["tuberculosis", "TB", "consumption"],
+    "notes": "'Consumption', the old name for TB, is correct."
+  },
+  {
+    "category": "Geology",
+    "prompt": "The High Peaks are carved mostly from a rare, light-colored igneous rock made largely of plagioclase feldspar. What is that rock called?",
+    "answer": "Anorthosite",
+    "accepted": ["anorthosite"],
+    "notes": "Accept close misspellings such as 'anorthasite' or 'anorthocite'. Granite, gneiss and other rock types are incorrect."
+  },
+  {
+    "category": "Flora & Fauna",
+    "prompt": "The Adirondack Land Trust's VIC Forestlands near Paul Smiths hold 15 waters, including Long and Black ponds, with heritage strains of which native fish?",
+    "answer": "Brook trout",
+    "accepted": ["brook trout", "brookie", "brookies", "speckled trout", "eastern brook trout"],
+    "notes": "'Trout' alone is too vague, so mark it incorrect. 'Brookies' and 'speckled trout' are fine.",
+    "source": "https://adirondacklandtrust.org/protecting-2800-acres/"
+  },
+  {
+    "category": "History",
+    "prompt": "Which famous abolitionist is buried at his farm in North Elba, just outside Lake Placid?",
+    "answer": "John Brown",
+    "accepted": ["John Brown", "Brown"],
+    "notes": "'John Brown' is expected. A bare 'Brown' is acceptable."
+  },
+  {
+    "category": "Flora & Fauna",
+    "prompt": "What fragrant Adirondack evergreen is famous for filling souvenir \"pillows\" and is a favorite Christmas tree?",
+    "answer": "Balsam fir",
+    "accepted": ["balsam", "balsam fir", "fir"],
+    "notes": "'Balsam' is enough. Pine, spruce and hemlock are incorrect."
+  },
+  {
+    "category": "Geology",
+    "prompt": "The Trap Dike, a famous scramble up a slide above Avalanche Lake, is a gully eroded into which High Peak?",
+    "answer": "Mount Colden",
+    "accepted": ["Colden", "Mt Colden", "Mt. Colden", "Mount Colden"],
+    "notes": ""
+  },
+  {
+    "category": "History",
+    "prompt": "In September 1901, which vice president was descending Mount Marcy when he got word that President McKinley was dying?",
+    "answer": "Theodore Roosevelt",
+    "accepted": ["Teddy Roosevelt", "Theodore Roosevelt", "Roosevelt", "TR", "Teddy"],
+    "notes": "Any clear reference to Theodore/Teddy Roosevelt is correct. FDR or Franklin Roosevelt is incorrect."
+  },
+  {
+    "category": "Flora & Fauna",
+    "prompt": "The Land Trust's High Meadow Preserve in Lake Placid is managed for grassland birds. Name one of the three it highlights.",
+    "answer": "Northern harrier, bobolink or Savannah sparrow",
+    "accepted": ["bobolink", "northern harrier", "harrier", "savannah sparrow", "bobolinks"],
+    "notes": "Any one of these is correct: northern harrier (also called marsh hawk), bobolink, Savannah sparrow. Other birds are incorrect, and so is a bare 'sparrow'.",
+    "source": "https://adirondacklandtrust.org/high-meadow/"
+  },
+  {
+    "category": "Geology",
+    "prompt": "Huge boulders sitting alone in the woods and on summits were carried there by glaciers and dropped as the ice melted. What are these boulders called?",
+    "answer": "Glacial erratics",
+    "accepted": ["erratics", "erratic", "glacial erratics", "glacial erratic"],
+    "notes": "'Erratic' or 'erratics' alone is correct."
+  },
+  {
+    "category": "History",
+    "prompt": "New York's \"forever wild\" clause, which protects the state Forest Preserve, was added to the state constitution in what year?",
+    "answer": "1894",
+    "accepted": ["1894"],
+    "notes": "1894 is when voters adopted the clause. 1895, when it took effect, is also correct. Any other year is incorrect."
+  },
+  {
+    "category": "Flora & Fauna",
+    "prompt": "Which tiny biting insect is the notorious pest of the Adirondack woods in May and June?",
+    "answer": "Black fly",
+    "accepted": ["black fly", "black flies", "blackfly", "blackflies"],
+    "notes": "Mosquito, deer fly and no-see-um are incorrect."
+  },
+  {
+    "category": "Geology",
+    "prompt": "The anorthosite of the High Peaks often holds an iridescent mineral that flashes blue when it catches the light. What is that mineral?",
+    "answer": "Labradorite",
+    "accepted": ["labradorite"],
+    "notes": "Accept close misspellings such as 'labradorrite'. Moonstone, opal and garnet are incorrect."
+  },
+  {
+    "category": "Flora & Fauna",
+    "prompt": "Above treeline on the High Peaks, hikers are asked to stay on bare rock to protect fragile plants. What is this rare summit plant community called?",
+    "answer": "Alpine zone (alpine tundra)",
+    "accepted": ["alpine", "alpine zone", "alpine tundra", "alpine meadow", "alpine summit", "tundra", "arctic alpine"],
+    "notes": "Any answer saying 'alpine' or 'tundra' is correct. 'Krummholz' (stunted trees just below the alpine zone) is close enough to accept. 'Moss' or 'lichen' alone is incorrect."
+  },
+  {
+    "category": "History",
+    "prompt": "A 1927 deed on the land now protected as the Land Trust's High Meadow Preserve banned it from ever being used as a gas station or as what kind of building?",
+    "answer": "A dance pavilion",
+    "accepted": ["dance pavilion", "a dance pavilion", "dance hall", "pavilion"],
+    "notes": "Accept anything clearly meaning a dance pavilion or dance hall.",
+    "source": "https://adirondacklandtrust.org/high-meadow/"
+  }
+]

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d0f">
+  <title>ALT Trivia Game</title>
+  <link rel="icon" href="/logo.png">
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body class="player">
+  <div class="connection" id="conn" hidden>Reconnecting…</div>
+
+  <div class="phone">
+    <header class="phone-top">
+      <img class="logo" src="/logo.png" alt="Adirondack Land Trust">
+      <div class="me" id="me" hidden>
+        <b id="me-name"></b><br>
+        <span class="pts" id="me-score">0</span> pts · <span id="me-rank"></span>
+      </div>
+    </header>
+
+    <!-- Join -->
+    <form class="card" id="join" hidden>
+      <h1 style="color:var(--gold)">ALT Trivia Game</h1>
+      <div id="code-field">
+        <label for="code">Game code</label>
+        <input id="code" class="code-input" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      </div>
+      <div>
+        <label for="name">Your name</label>
+        <input id="name" maxlength="20" autocomplete="nickname" enterkeyhint="go" required>
+      </div>
+      <button class="full" type="submit">Join game</button>
+      <p class="error" id="join-error"></p>
+    </form>
+
+    <!-- Lobby -->
+    <section class="card center" id="lobby" hidden>
+      <div class="result-mark">🏔️</div>
+      <h2>You're in!</h2>
+      <p class="muted">Watch the big screen. The game starts soon.</p>
+    </section>
+
+    <!-- Question -->
+    <section class="card" id="question" hidden>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem">
+        <span class="pill" id="q-cat"></span>
+        <span class="muted" id="q-num"></span>
+      </div>
+      <div class="timer" id="q-timer">
+        <div class="timer-num">60</div>
+        <div class="timer-track"><div class="timer-fill"></div></div>
+      </div>
+      <div class="q-text" id="q-prompt"></div>
+      <form id="answer-form">
+        <textarea id="answer" maxlength="200" placeholder="Type your answer…" autocomplete="off" autocapitalize="sentences" enterkeyhint="send"></textarea>
+        <button class="full" type="submit" style="margin-top:.8rem">Lock it in</button>
+        <p class="error" id="answer-error"></p>
+      </form>
+      <div id="answered" hidden>
+        <label>Your answer is locked in</label>
+        <div class="locked" id="locked-text"></div>
+        <p class="muted" style="margin:.8rem 0 0">Waiting for everyone else…</p>
+      </div>
+    </section>
+
+    <!-- Judging -->
+    <section class="card center" id="judging" hidden>
+      <div class="spinner"></div>
+      <h2>Judging answers…</h2>
+    </section>
+
+    <!-- Reveal -->
+    <section class="card center" id="reveal" hidden>
+      <div class="result-mark" id="r-mark"></div>
+      <h2 id="r-title"></h2>
+      <div class="big-pts" id="r-pts"></div>
+      <div id="r-yours" class="muted"></div>
+      <div>
+        <label>The answer</label>
+        <div class="display" style="font-size:1.6rem;color:var(--gold)" id="r-answer"></div>
+      </div>
+    </section>
+
+    <!-- Final -->
+    <section class="card" id="final" hidden>
+      <div class="center" style="display:grid;gap:.4rem">
+        <div class="result-mark" id="f-mark"></div>
+        <h2 id="f-title"></h2>
+        <div class="big-pts" id="f-pts"></div>
+      </div>
+      <ol class="board" id="f-board"></ol>
+    </section>
+
+    <!-- Fatal -->
+    <section class="card center" id="fatal" hidden>
+      <h2 id="fatal-title"></h2>
+      <p class="muted" id="fatal-msg"></p>
+    </section>
+  </div>
+
+  <script type="module" src="/play.js"></script>
+</body>
+</html>

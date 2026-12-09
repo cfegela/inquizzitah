@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0d0f">
+  <title>ALT Trivia Game</title>
+  <link rel="icon" href="/logo.png">
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body class="player">
+  <main class="landing">
+    <img class="logo" src="/logo.png" alt="Adirondack Land Trust">
+    <h1>ALT Trivia Game</h1>
+    <form class="card" action="/play" method="get" id="f">
+      <div>
+        <label for="g">Game code</label>
+        <input id="g" name="g" class="code-input" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+      </div>
+      <button type="submit" style="width:100%">Join</button>
+    </form>
+    <p class="muted" style="text-align:center">Running the party? <a href="/host">Host a game</a></p>
+  </main>
+  <script>
+    document.getElementById('f').addEventListener('submit', (e) => {
+      const g = document.getElementById('g');
+      g.value = g.value.toUpperCase().replace(/[^A-Z]/g, '');
+    });
+  </script>
+</body>
+</html>

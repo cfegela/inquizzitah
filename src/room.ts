@@ -1,0 +1,457 @@
+import { DurableObject } from 'cloudflare:workers';
+import { judgeAnswers, type JudgedBy, type Question, type Verdict } from './judge';
+
+export const MAX_PLAYERS = 40;
+const GRACE_MS = 1500; // accept answers that arrive just after the deadline (network latency)
+const LEADERBOARD_SIZE = 10;
+const BASE_POINTS = 100;
+const SPEED_BONUS = 50; // max extra points for answering instantly, scaled by time remaining
+
+type Phase = 'lobby' | 'question' | 'judging' | 'reveal' | 'final';
+
+interface Player {
+  id: string;
+  name: string;
+  joinedAt: number;
+}
+
+interface Answer {
+  text: string;
+  at: number;
+  verdict?: Verdict;
+  by?: JudgedBy;
+  points: number;
+}
+
+interface State {
+  code: string;
+  hostToken: string;
+  createdAt: number;
+  phase: Phase;
+  questions: Question[];
+  qIndex: number;
+  startedAt: number;
+  deadline: number;
+  players: Record<string, Player>;
+  kicked: string[];
+  answers: Record<number, Record<string, Answer>>;
+}
+
+type Attachment = { role: 'host' } | { role: 'player'; playerId?: string };
+
+export class GameRoom extends DurableObject<Env> {
+  private s: State | null = null;
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    ctx.blockConcurrencyWhile(async () => {
+      this.s = (await ctx.storage.get<State>('state')) ?? null;
+    });
+  }
+
+  private get durationMs() {
+    return (Number(this.env.QUESTION_SECONDS) || 60) * 1000;
+  }
+
+  private async save() {
+    await this.ctx.storage.put('state', this.s);
+  }
+
+  // ---------- RPC from the Worker ----------
+
+  async init(code: string, hostToken: string): Promise<void> {
+    if (this.s) throw new Error('Room already exists');
+    const { results } = await this.env.DB.prepare(
+      'SELECT id, category, prompt, answer, accepted, notes FROM questions WHERE active = 1 ORDER BY sort_order, id',
+    ).all<{ id: number; category: string; prompt: string; answer: string; accepted: string; notes: string }>();
+    if (!results.length) throw new Error('No questions in the database');
+    this.s = {
+      code,
+      hostToken,
+      createdAt: Date.now(),
+      phase: 'lobby',
+      questions: results.map((r) => ({ ...r, accepted: safeJsonArray(r.accepted) })),
+      qIndex: -1,
+      startedAt: 0,
+      deadline: 0,
+      players: {},
+      kicked: [],
+      answers: {},
+    };
+    await this.save();
+  }
+
+  async info() {
+    if (!this.s) return { exists: false as const };
+    return { exists: true as const, phase: this.s.phase, players: Object.keys(this.s.players).length, max: MAX_PLAYERS };
+  }
+
+  // ---------- WebSockets ----------
+
+  async fetch(req: Request): Promise<Response> {
+    if (req.headers.get('Upgrade') !== 'websocket') return new Response('Expected WebSocket', { status: 426 });
+    if (!this.s) return new Response('Game not found', { status: 404 });
+    const url = new URL(req.url);
+    const role = url.searchParams.get('role') === 'host' ? 'host' : 'player';
+    if (role === 'host' && url.searchParams.get('token') !== this.s.hostToken) {
+      return new Response('Forbidden', { status: 403 });
+    }
+
+    const { 0: client, 1: server } = new WebSocketPair();
+    this.ctx.acceptWebSocket(server, [role]);
+    server.serializeAttachment({ role } satisfies Attachment);
+    if (role === 'host') this.send(server, this.hostView());
+    else this.send(server, { type: 'hello', phase: this.s.phase });
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
+    if (!this.s || typeof raw !== 'string' || raw.length > 2000) return;
+    let msg: Record<string, unknown>;
+    try {
+      msg = JSON.parse(raw);
+    } catch {
+      return;
+    }
+    if (msg.type === 'ping') return this.send(ws, { type: 'pong' });
+    const att = ws.deserializeAttachment() as Attachment;
+    if (att.role === 'host') await this.onHost(msg);
+    else await this.onPlayer(ws, att, msg);
+  }
+
+  async webSocketClose(ws: WebSocket, code: number) {
+    try {
+      ws.close(code === 1005 ? 1000 : code);
+    } catch {}
+    this.broadcast();
+  }
+
+  async webSocketError() {
+    this.broadcast();
+  }
+
+  // ---------- Player actions ----------
+
+  private async onPlayer(ws: WebSocket, att: Extract<Attachment, { role: 'player' }>, msg: Record<string, unknown>) {
+    const s = this.s!;
+    if (msg.type === 'join') {
+      const id = String(msg.playerId ?? '').slice(0, 64);
+      if (id.length < 16) return this.error(ws, 'Bad player id');
+      if (s.kicked.includes(id)) return ws.close(4001, 'Removed by host');
+      let p = s.players[id];
+      if (!p) {
+        const name = String(msg.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 20);
+        if (!name) return this.error(ws, 'Please enter a name.');
+        if (s.phase === 'final') return this.error(ws, 'This game is already over.');
+        if (Object.keys(s.players).length >= MAX_PLAYERS) return this.error(ws, `Sorry, the game is full (${MAX_PLAYERS} players).`);
+        if (Object.values(s.players).some((o) => o.name.toLowerCase() === name.toLowerCase())) {
+          return this.error(ws, 'That name is taken. Try another!');
+        }
+        p = { id, name, joinedAt: Date.now() };
+        s.players[id] = p;
+        await this.save();
+      }
+      // One live connection per player: close any older tab/phone session.
+      for (const other of this.ctx.getWebSockets('player')) {
+        const oa = other.deserializeAttachment() as Attachment;
+        if (other !== ws && oa.role === 'player' && oa.playerId === id) other.close(4000, 'Opened in another tab');
+      }
+      ws.serializeAttachment({ role: 'player', playerId: id } satisfies Attachment);
+      this.send(ws, { type: 'joined', playerId: id, name: p.name });
+      this.broadcast();
+      return;
+    }
+
+    if (msg.type === 'answer') {
+      const pid = att.playerId;
+      if (!pid || !s.players[pid]) return;
+      if (s.phase !== 'question' || Date.now() > s.deadline + GRACE_MS) return this.error(ws, "Time's up!");
+      const qa = (s.answers[s.qIndex] ??= {});
+      if (qa[pid]) return; // answers lock on submit
+      const text = String(msg.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
+      if (!text) return this.error(ws, 'Type an answer first.');
+      qa[pid] = { text, at: Math.min(Date.now(), s.deadline), points: 0 };
+      await this.save();
+      if (this.everyoneAnswered()) await this.endQuestion();
+      else this.broadcast();
+    }
+  }
+
+  // ---------- Host actions ----------
+
+  private async onHost(msg: Record<string, unknown>) {
+    const s = this.s!;
+    switch (msg.type) {
+      case 'start':
+        if (s.phase === 'lobby') {
+          await this.env.DB.prepare('UPDATE games SET started_at = ? WHERE code = ?').bind(Date.now(), s.code).run().catch(logErr);
+          await this.startQuestion(0);
+        }
+        break;
+      case 'next':
+        if (s.phase === 'reveal') {
+          if (s.qIndex + 1 < s.questions.length) await this.startQuestion(s.qIndex + 1);
+          else await this.finish();
+        }
+        break;
+      case 'end':
+        if (s.phase === 'question') await this.endQuestion();
+        break;
+      case 'override': {
+        if (s.phase !== 'reveal') break;
+        const a = s.answers[s.qIndex]?.[String(msg.playerId)];
+        const v = msg.verdict;
+        if (!a || (v !== 'correct' && v !== 'incorrect')) break;
+        a.verdict = v;
+        a.by = 'host';
+        a.points = this.pointsFor(a);
+        await this.save();
+        this.broadcast();
+        await this.logAnswers(s.qIndex, [String(msg.playerId)]);
+        break;
+      }
+      case 'kick': {
+        const pid = String(msg.playerId);
+        if (!s.players[pid]) break;
+        delete s.players[pid];
+        s.kicked.push(pid);
+        for (const qa of Object.values(s.answers)) delete qa[pid];
+        await this.save();
+        for (const ws of this.ctx.getWebSockets('player')) {
+          const a = ws.deserializeAttachment() as Attachment;
+          if (a.role === 'player' && a.playerId === pid) ws.close(4001, 'Removed by host');
+        }
+        if (s.phase === 'question' && this.everyoneAnswered()) await this.endQuestion();
+        else this.broadcast();
+        break;
+      }
+    }
+  }
+
+  // ---------- Game flow ----------
+
+  private async startQuestion(i: number) {
+    const s = this.s!;
+    const now = Date.now();
+    s.phase = 'question';
+    s.qIndex = i;
+    s.startedAt = now;
+    s.deadline = now + this.durationMs;
+    s.answers[i] = {};
+    await this.save();
+    await this.ctx.storage.setAlarm(s.deadline + GRACE_MS);
+    this.broadcast();
+  }
+
+  async alarm() {
+    if (this.s?.phase === 'question' && Date.now() >= this.s.deadline) await this.endQuestion();
+  }
+
+  private async endQuestion() {
+    const s = this.s!;
+    if (s.phase !== 'question') return;
+    const i = s.qIndex;
+    s.phase = 'judging';
+    await this.ctx.storage.deleteAlarm();
+    await this.save();
+    this.broadcast();
+
+    const qa = s.answers[i] ?? {};
+    const results = await judgeAnswers(
+      this.env,
+      s.questions[i],
+      Object.entries(qa).map(([key, a]) => ({ key, text: a.text })),
+    );
+    for (const [pid, j] of results) {
+      const a = qa[pid];
+      if (!a) continue; // player was removed while judging
+      a.verdict = j.verdict;
+      a.by = j.by;
+      a.points = this.pointsFor(a);
+    }
+    s.phase = 'reveal';
+    await this.save();
+    this.broadcast();
+    await this.logAnswers(i, Object.keys(qa));
+  }
+
+  private async finish() {
+    const s = this.s!;
+    s.phase = 'final';
+    await this.save();
+    this.broadcast();
+    const board = this.leaderboard();
+    await this.env.DB.batch([
+      this.env.DB.prepare('UPDATE games SET finished_at = ? WHERE code = ?').bind(Date.now(), s.code),
+      ...board.map((r) =>
+        this.env.DB.prepare(
+          'INSERT OR REPLACE INTO results (game_code, player_id, player_name, score, rank) VALUES (?, ?, ?, ?, ?)',
+        ).bind(s.code, r.id, r.name, r.score, r.rank),
+      ),
+    ]).catch(logErr);
+  }
+
+  private pointsFor(a: Answer): number {
+    if (a.verdict !== 'correct') return 0;
+    const s = this.s!;
+    const frac = Math.max(0, Math.min(1, (s.deadline - a.at) / this.durationMs));
+    return BASE_POINTS + Math.round(SPEED_BONUS * frac);
+  }
+
+  private connectedPlayerIds(): Set<string> {
+    const ids = new Set<string>();
+    for (const ws of this.ctx.getWebSockets('player')) {
+      const a = ws.deserializeAttachment() as Attachment;
+      if (ws.readyState === WebSocket.OPEN && a.role === 'player' && a.playerId && this.s!.players[a.playerId]) ids.add(a.playerId);
+    }
+    return ids;
+  }
+
+  private everyoneAnswered(): boolean {
+    const s = this.s!;
+    const qa = s.answers[s.qIndex] ?? {};
+    const ids = this.connectedPlayerIds();
+    return ids.size > 0 && [...ids].every((id) => qa[id]);
+  }
+
+  private scores(): Map<string, number> {
+    const s = this.s!;
+    const m = new Map<string, number>(Object.keys(s.players).map((id) => [id, 0]));
+    for (const qa of Object.values(s.answers)) {
+      for (const [pid, a] of Object.entries(qa)) if (m.has(pid)) m.set(pid, m.get(pid)! + a.points);
+    }
+    return m;
+  }
+
+  private leaderboard() {
+    const s = this.s!;
+    const scores = this.scores();
+    const rows = Object.values(s.players)
+      .map((p) => ({ id: p.id, name: p.name, score: scores.get(p.id) ?? 0, rank: 0 }))
+      .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+    rows.forEach((r, i) => (r.rank = i > 0 && rows[i - 1].score === r.score ? rows[i - 1].rank : i + 1));
+    return rows;
+  }
+
+  private async logAnswers(qIndex: number, playerIds: string[]) {
+    const s = this.s!;
+    const q = s.questions[qIndex];
+    const qa = s.answers[qIndex] ?? {};
+    const stmts = playerIds
+      .filter((pid) => qa[pid] && s.players[pid])
+      .map((pid) => {
+        const a = qa[pid];
+        return this.env.DB.prepare(
+          `INSERT OR REPLACE INTO answers (game_code, question_id, player_id, player_name, answer, verdict, judged_by, points, submitted_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ).bind(s.code, q.id, pid, s.players[pid].name, a.text, a.verdict ?? 'pending', a.by ?? 'none', a.points, a.at);
+      });
+    if (stmts.length) await this.env.DB.batch(stmts).catch(logErr);
+  }
+
+  // ---------- Views ----------
+
+  private questionView() {
+    const s = this.s!;
+    if (s.phase === 'lobby' || s.phase === 'final') return null;
+    const q = s.questions[s.qIndex];
+    return { category: q.category, prompt: q.prompt, deadline: s.deadline, startedAt: s.startedAt };
+  }
+
+  private hostView() {
+    const s = this.s!;
+    const board = this.leaderboard();
+    const connected = this.connectedPlayerIds();
+    const qa = s.answers[s.qIndex] ?? {};
+    const showAnswers = s.phase === 'reveal';
+    return {
+      type: 'state',
+      role: 'host',
+      serverNow: Date.now(),
+      code: s.code,
+      phase: s.phase,
+      qIndex: s.qIndex,
+      total: s.questions.length,
+      durationMs: this.durationMs,
+      maxPlayers: MAX_PLAYERS,
+      players: Object.values(s.players)
+        .sort((a, b) => a.joinedAt - b.joinedAt)
+        .map((p) => ({ id: p.id, name: p.name, connected: connected.has(p.id), answered: !!qa[p.id] })),
+      connectedCount: connected.size,
+      answeredCount: Object.keys(qa).length,
+      question: this.questionView(),
+      correctAnswer: showAnswers ? s.questions[s.qIndex].answer : null,
+      answers: showAnswers
+        ? Object.entries(qa)
+            .filter(([pid]) => s.players[pid])
+            .map(([pid, a]) => ({ playerId: pid, name: s.players[pid].name, text: a.text, verdict: a.verdict, by: a.by, points: a.points }))
+            .sort((a, b) => order(a.verdict) - order(b.verdict) || b.points - a.points)
+        : [],
+      leaderboard: s.phase === 'reveal' || s.phase === 'final' ? board : [],
+    };
+  }
+
+  private playerView(pid: string, board: ReturnType<GameRoom['leaderboard']>) {
+    const s = this.s!;
+    const me = board.find((r) => r.id === pid);
+    const a = s.answers[s.qIndex]?.[pid];
+    const reveal = s.phase === 'reveal';
+    return {
+      type: 'state',
+      role: 'player',
+      serverNow: Date.now(),
+      phase: s.phase,
+      qIndex: s.qIndex,
+      total: s.questions.length,
+      durationMs: this.durationMs,
+      me: me ? { name: me.name, score: me.score, rank: me.rank, of: board.length } : null,
+      question: this.questionView(),
+      myAnswer: a && s.phase !== 'lobby' ? { text: a.text, verdict: reveal || s.phase === 'final' ? a.verdict : undefined, points: reveal ? a.points : undefined } : null,
+      correctAnswer: reveal ? s.questions[s.qIndex].answer : null,
+      leaderboard: s.phase === 'final' ? board.slice(0, LEADERBOARD_SIZE) : [],
+    };
+  }
+
+  private broadcast() {
+    if (!this.s) return;
+    const board = this.leaderboard();
+    let host: string | null = null;
+    for (const ws of this.ctx.getWebSockets()) {
+      if (ws.readyState !== WebSocket.OPEN) continue;
+      const a = ws.deserializeAttachment() as Attachment;
+      if (a.role === 'host') this.sendRaw(ws, (host ??= JSON.stringify(this.hostView())));
+      else if (a.playerId && this.s.players[a.playerId]) this.send(ws, this.playerView(a.playerId, board));
+    }
+  }
+
+  private send(ws: WebSocket, data: unknown) {
+    this.sendRaw(ws, JSON.stringify(data));
+  }
+
+  private sendRaw(ws: WebSocket, data: string) {
+    try {
+      ws.send(data);
+    } catch {}
+  }
+
+  private error(ws: WebSocket, message: string) {
+    this.send(ws, { type: 'error', message });
+  }
+}
+
+function order(v?: Verdict) {
+  return v === 'pending' ? 0 : v === 'correct' ? 1 : 2;
+}
+
+function safeJsonArray(s: string): string[] {
+  try {
+    const v = JSON.parse(s);
+    return Array.isArray(v) ? v.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+function logErr(e: unknown) {
+  console.error(e);
+}
