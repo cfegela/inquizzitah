@@ -26,10 +26,12 @@ function show(id) {
   }
 }
 
-/** Scale the "ALT Trivia Game" title so the text is exactly as wide as the logo above it. */
+const TITLE_SCALE = 0.85; // title text width as a fraction of the logo's width
+
+/** Scale the "ALT Trivia Game" title relative to the width of the logo above it. */
 function fitTitle() {
   const title = $('#hero-title');
-  const target = $('.hero-logo').getBoundingClientRect().width;
+  const target = $('.hero-logo').getBoundingClientRect().width * TITLE_SCALE;
   if (!target || title.offsetParent === null) return; // hidden (in-game header) or not laid out yet
   // Some fonts (e.g. Apple's system font) change their spacing with size, so measure and correct a few times.
   let size = 100;
