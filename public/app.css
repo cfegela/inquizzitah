@@ -116,8 +116,8 @@ textarea { min-height: 5.5em; resize: none; }
   gap: 1rem;
 }
 .app-header { display: flex; flex-direction: column; align-items: center; gap: 0.75rem; }
-/* Padded like a card, so on the landing page the logo is exactly as wide as the card's button. */
-.hero-wrap { width: 100%; max-width: 500px; padding: 0 calc(0.9rem + 1px); }
+/* Same max width as the cards, so on the landing page the logo is exactly as wide as the card below it. */
+.hero-wrap { width: 100%; max-width: 500px; }
 .hero-logo {
   display: block;
   width: 100%;
@@ -126,7 +126,9 @@ textarea { min-height: 5.5em; resize: none; }
   animation: fade-in 0.5s ease-out;
 }
 /* Compact header once you're in a game. */
-.app.in-game .hero-wrap { max-width: 170px; padding: 0; }
+.app.in-game .hero-wrap { max-width: 170px; }
+.app-title { font-size: 2rem; font-weight: 800; color: var(--gold); text-align: center; letter-spacing: 0.01em; }
+.app.in-game .app-title { display: none; } /* compact header once you're in the game */
 .app.in-game .hero-logo { filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.3)); }
 
 .user-badge {
@@ -167,7 +169,6 @@ textarea { min-height: 5.5em; resize: none; }
 @media (min-width: 640px) {
   .app { padding: 2rem 1rem; gap: 1.5rem; }
   .card { padding: 1.75rem; border-radius: var(--radius); }
-  .hero-wrap { padding: 0 calc(1.75rem + 1px); }
 }
 
 @keyframes fade-in { from { opacity: 0; transform: translateY(-6px); } }
