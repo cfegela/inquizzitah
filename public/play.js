@@ -155,7 +155,7 @@ function onMessage(msg) {
 $('#join').addEventListener('submit', (e) => {
   e.preventDefault();
   const name = $('#name').value.trim();
-  if (!name) return ($('#join-error').textContent = 'Enter your name.');
+  if (!name) return ($('#join-error').textContent = 'Enter your team name.');
   localStorage.setItem('alt.name', name);
   me = { id: crypto.randomUUID(), name };
   $('#join-error').textContent = '';
@@ -205,7 +205,7 @@ function render(st) {
 
   if (st.phase === 'lobby') {
     show('lobby');
-    $('#roster-count').textContent = `${st.lobby.length} / ${st.maxPlayers} players`;
+    $('#roster-count').textContent = `${st.lobby.length} / ${st.maxPlayers} teams`;
     $('#roster').innerHTML = st.lobby
       .map((n) => `<div class="tile ${n === st.me?.name ? 'me' : ''} ${seen.has(n) ? '' : 'new'}">${esc(n)}</div>`)
       .join('');

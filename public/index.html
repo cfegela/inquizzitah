@@ -23,7 +23,7 @@
     <!-- Landing (no ?room= in the URL) -->
     <section class="card center" id="landing" hidden>
       <h2>Host a game</h2>
-      <p class="muted">Start a game on the big screen and players join by scanning the QR code. No account needed.</p>
+      <p class="muted">Start a game on the big screen and teams join by scanning the QR code. No account needed.</p>
       <button class="btn btn-secondary btn-block" type="button" id="btn-resume" hidden>Return to your game</button>
       <button class="btn btn-primary btn-block" type="button" id="btn-host">Host a new game</button>
       <p class="error" id="landing-error"></p>
@@ -34,8 +34,8 @@
       <h2>Join the game</h2>
       <p class="muted">You've been invited to the <strong>ALT Trivia Game</strong>!</p>
       <div class="field" style="width:100%">
-        <label for="name">Your name</label>
-        <input id="name" maxlength="20" autocomplete="nickname" enterkeyhint="go" placeholder="e.g. Loon Lover" required>
+        <label for="name">Team name</label>
+        <input id="name" maxlength="20" autocomplete="nickname" enterkeyhint="go" placeholder="e.g. The Loon Lovers" required>
       </div>
       <button class="btn btn-primary btn-block" type="submit">Join game</button>
       <p class="error" id="join-error"></p>
@@ -58,7 +58,7 @@
         <span class="muted" id="q-num"></span>
       </div>
       <div class="timer" id="q-timer">
-        <div class="timer-num">60</div>
+        <div class="timer-num">90</div>
         <div class="timer-track"><div class="timer-fill"></div></div>
       </div>
       <div class="q-text" id="q-prompt"></div>

@@ -69,7 +69,7 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   private get durationMs() {
-    return (Number(this.env.QUESTION_SECONDS) || 60) * 1000;
+    return (Number(this.env.QUESTION_SECONDS) || 90) * 1000;
   }
 
   private async save() {
@@ -191,9 +191,9 @@ export class GameRoom extends DurableObject<Env> {
       let p = s.players[id];
       if (!p) {
         const name = String(msg.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 20);
-        if (!name) return this.error(ws, 'Please enter a name.');
+        if (!name) return this.error(ws, 'Please enter a team name.');
         if (s.phase === 'final') return this.error(ws, 'This game is already over.');
-        if (Object.keys(s.players).length >= MAX_PLAYERS) return this.error(ws, `Sorry, the game is full (${MAX_PLAYERS} players).`);
+        if (Object.keys(s.players).length >= MAX_PLAYERS) return this.error(ws, `Sorry, the game is full (${MAX_PLAYERS} teams).`);
         if (Object.values(s.players).some((o) => o.name.toLowerCase() === name.toLowerCase())) {
           return this.error(ws, 'That name is taken. Try another!');
         }

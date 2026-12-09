@@ -57,7 +57,7 @@ $('#btn-close').onclick = async () => {
   if (last && last.phase !== 'final') {
     const ok = await confirmModal({
       title: 'End game?',
-      message: 'This closes the room and sends every player back to the home screen.',
+      message: 'This closes the room and sends every team back to the home screen.',
       confirmText: 'End game',
       danger: true,
     });
@@ -89,7 +89,7 @@ $('#lobby-players').addEventListener('click', async (e) => {
   const tile = e.target.closest('[data-id]');
   if (!tile) return;
   const ok = await confirmModal({
-    title: 'Remove player?',
+    title: 'Remove team?',
     message: `Remove "${tile.dataset.name}" from the game? They won't be able to rejoin.`,
     confirmText: 'Remove',
     danger: true,
@@ -122,19 +122,19 @@ function render(st) {
   $('#btn-next').hidden = st.phase !== 'reveal';
   $('#btn-next').textContent = st.qIndex + 1 >= st.total ? 'Final results' : 'Next question';
   $('#hint').textContent =
-    st.phase === 'lobby' ? 'Click a name to remove a player · Space to start'
+    st.phase === 'lobby' ? 'Click a name to remove a team · Space to start'
     : st.phase === 'reveal' ? 'Click an answer to flip its ruling · Space for next'
     : '';
 
   if (st.phase === 'lobby') {
     show('lobby');
-    $('#player-count').textContent = `${st.players.length} / ${st.maxPlayers} players`;
+    $('#player-count').textContent = `${st.players.length} / ${st.maxPlayers} teams`;
     $('#lobby-players').innerHTML = st.players.length
       ? st.players
           .map((p) => `<button type="button" class="tile ${p.connected ? '' : 'off'} ${seenPlayers.has(p.id) ? '' : 'new'}"
               data-id="${esc(p.id)}" data-name="${esc(p.name)}" title="Click to remove">${esc(p.name)}</button>`)
           .join('')
-      : '<div class="tile empty">Waiting for players to join…</div>';
+      : '<div class="tile empty">Waiting for teams to join…</div>';
     seenPlayers = new Set(st.players.map((p) => p.id));
     return;
   }
