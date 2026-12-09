@@ -27,7 +27,13 @@
 
       <!-- Lobby -->
       <section class="panel lobby" id="lobby" hidden>
-        <div class="qr-card"><img id="qr" alt="QR code to join the game"></div>
+        <div class="qr-col">
+          <div class="qr-card"><img id="qr" alt="QR code to join the game"></div>
+          <div class="join-row">
+            <span class="join-link" id="join-link"></span>
+            <button type="button" class="btn btn-secondary" id="btn-copy">Copy link</button>
+          </div>
+        </div>
         <div class="join-info">
           <h2>Scan to join</h2>
           <p class="lead">Point your phone camera at the code, enter your name, and you're in.</p>
@@ -87,10 +93,6 @@
     <footer class="host-controls" id="controls" hidden>
       <span class="hint" id="hint"></span>
       <span class="spacer"></span>
-      <div class="join-row" id="invite" hidden>
-        <span class="join-link" id="join-link"></span>
-        <button type="button" class="btn btn-secondary" id="btn-copy">Copy invite link</button>
-      </div>
       <button class="btn btn-outline" id="btn-close" type="button">End game</button>
       <button class="btn btn-secondary" id="btn-end" type="button">End question now</button>
       <button class="btn btn-primary" id="btn-start" type="button">Start game</button>

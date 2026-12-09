@@ -73,7 +73,7 @@ $('#btn-copy').onclick = async () => {
   } catch {
     prompt('Invite link:', inviteUrl);
   }
-  setTimeout(() => (btn.textContent = 'Copy invite link'), 2000);
+  setTimeout(() => (btn.textContent = 'Copy link'), 2000);
 };
 
 document.addEventListener('keydown', (e) => {
@@ -117,7 +117,6 @@ function render(st) {
 
   $('#controls').hidden = false;
   $('#btn-start').hidden = st.phase !== 'lobby';
-  $('#invite').hidden = st.phase !== 'lobby';
   $('#btn-start').disabled = st.players.length === 0;
   $('#btn-end').hidden = st.phase !== 'question';
   $('#btn-next').hidden = st.phase !== 'reveal';

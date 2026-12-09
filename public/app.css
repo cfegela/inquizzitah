@@ -337,11 +337,11 @@ body.host { height: 100dvh; overflow: hidden; }
 
 /* Lobby */
 .lobby { flex: 1; display: grid; grid-template-columns: auto 1fr; gap: 3vw; align-items: stretch; }
+/* QR code with the invite link and copy button underneath, all the same width. */
+.qr-col { width: 44vh; max-width: 38vw; align-self: center; display: flex; flex-direction: column; gap: 1.5vh; }
 .qr-card {
-  height: 100%;
+  width: 100%;
   aspect-ratio: 1;
-  max-height: 44vh;
-  align-self: center;
   background: #fff;
   border-radius: var(--radius);
   padding: 1.5vh;
@@ -351,7 +351,8 @@ body.host { height: 100dvh; overflow: hidden; }
 .join-info { display: flex; flex-direction: column; gap: 2vh; min-height: 0; }
 .join-info h2 { font-size: 5.5vh; }
 .join-info .lead { font-size: 2.2vh; color: var(--muted); }
-.join-row { display: flex; gap: 0.75rem; align-items: center; }
+.join-row { display: flex; gap: 0.5rem; align-items: stretch; }
+.join-row .btn { white-space: nowrap; }
 .join-link {
   padding: 0.6rem 1rem;
   border-radius: 8px;
@@ -361,6 +362,10 @@ body.host { height: 100dvh; overflow: hidden; }
   font-size: 0.95rem;
   font-weight: 600;
   white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .lobby-head { display: flex; align-items: baseline; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 2vh; }
 .lobby-head h3 { font-size: 3vh; }
