@@ -1,8 +1,5 @@
 // Shared helpers for the host screen and player phones.
 
-// Keys from the old single-room version; they could leave a browser stuck in a dead game.
-for (const k of ['alt.player', 'alt.host']) localStorage.removeItem(k);
-
 export const $ = (sel, root = document) => root.querySelector(sel);
 
 export function esc(s) {
