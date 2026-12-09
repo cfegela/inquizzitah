@@ -310,6 +310,7 @@ body.host { height: 100dvh; overflow: hidden; }
 }
 .host-header { display: flex; align-items: center; justify-content: center; gap: 1.5vw; }
 .host-logo { height: 16vh; width: auto; filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.3)); }
+.host-heading { display: flex; flex-direction: column; align-items: flex-start; gap: 0.6rem; }
 .host-progress { font-size: 2.2vh; }
 .host-main { min-height: 0; display: flex; flex-direction: column; }
 .host .card { max-width: none; margin: 0; }
