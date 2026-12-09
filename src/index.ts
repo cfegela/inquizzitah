@@ -36,16 +36,6 @@ export default {
       return room(env, roomId).fetch(req);
     }
 
-    // Maintenance: end a room for everyone. Requires the ADMIN_TOKEN secret (not used by the game UI).
-    if ((m = path.match(/^\/api\/admin\/rooms\/([^/]+)\/close$/)) && req.method === 'POST') {
-      const auth = req.headers.get('Authorization') ?? '';
-      if (!env.ADMIN_TOKEN || auth !== `Bearer ${env.ADMIN_TOKEN}`) return json({ error: 'Forbidden' }, 403);
-      const roomId = m[1].toLowerCase();
-      if (!ROOM_RE.test(roomId)) return json({ error: 'Bad room id' }, 400);
-      await room(env, roomId).close();
-      return json({ ok: true });
-    }
-
     if (path.startsWith('/api/') || path.startsWith('/ws')) return json({ error: 'Not found' }, 404);
     return env.ASSETS.fetch(req);
   },

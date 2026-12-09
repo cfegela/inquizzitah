@@ -109,7 +109,7 @@ export class GameRoom extends DurableObject<Env> {
     await this.env.DB.prepare('INSERT INTO games (code, created_at) VALUES (?, ?)').bind(roomId, now).run().catch(logErr);
   }
 
-  /** End the room for everyone (host "End game" button, or the admin endpoint). */
+  /** End the room for everyone (host "End game" button). */
   async close(): Promise<void> {
     const s = this.s;
     if (!s || s.closed) return;
