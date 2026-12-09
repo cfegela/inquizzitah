@@ -8,7 +8,7 @@ export interface Question {
 }
 
 export type Verdict = 'correct' | 'incorrect' | 'pending';
-export type JudgedBy = 'match' | 'ai' | 'host' | 'none';
+export type JudgedBy = 'match' | 'ai' | 'host' | 'team' | 'none'; // 'team': the team overruled an incorrect ruling
 
 export interface Judgement {
   verdict: Verdict;

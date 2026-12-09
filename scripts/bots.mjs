@@ -1,11 +1,12 @@
 // Load test: creates a game, joins N bot players, and plays through every question automatically.
-// Usage: node scripts/bots.mjs [--url http://localhost:8787] [--players 40] [--questions 20]
+// Usage: node scripts/bots.mjs [--url http://localhost:8787] [--players 10] [--questions 20]
 const arg = (name, def) => {
   const i = process.argv.indexOf(`--${name}`);
   return i > -1 ? process.argv[i + 1] : def;
 };
 const BASE = arg('url', 'http://localhost:8787');
-const N = Number(arg('players', 40));
+const MAX_TEAMS = 10; // must match MAX_PLAYERS in src/room.ts
+const N = Number(arg('players', MAX_TEAMS));
 const MAX_Q = Number(arg('questions', 99));
 const WS = BASE.replace(/^http/, 'ws');
 
@@ -90,7 +91,7 @@ const bots = await Promise.all(
 console.log(`${bots.length} bots joined.`);
 
 // One extra player beyond the cap should be rejected.
-if (N >= 40) {
+if (N >= MAX_TEAMS) {
   const extra = new WebSocket(`${WS}/ws/${game.roomId}?role=player`);
   extra.onmessage = (e) => {
     const m = JSON.parse(e.data);

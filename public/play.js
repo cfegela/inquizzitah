@@ -212,6 +212,21 @@ $('#answer').addEventListener('keydown', (e) => {
   }
 });
 
+// ---------- Overrule ----------
+
+let overrulePoints; // set while this team's answer was ruled incorrect and can still be overruled
+
+$('#btn-overrule').onclick = async () => {
+  const ok = await confirmModal({
+    title: 'Overrule the judge?',
+    message: `Count your answer as correct and get the ${overrulePoints} points it would have earned. The host can still change it back.`,
+    confirmText: 'Overrule',
+  });
+  if (!ok) return;
+  $('#btn-overrule').disabled = true;
+  conn.send({ type: 'overrule' });
+};
+
 // ---------- Render ----------
 
 function render(st) {
@@ -272,7 +287,12 @@ function render(st) {
     const a = st.myAnswer;
     const v = a?.verdict;
     $('#r-mark').textContent = !a ? '⏱️' : v === 'correct' ? '✅' : v === 'pending' ? '🤔' : '❌';
-    $('#r-title').textContent = !a ? 'No answer' : v === 'correct' ? 'Correct!' : v === 'pending' ? 'The host is reviewing…' : 'Not quite';
+    $('#r-title').textContent =
+      !a ? 'No answer' : v === 'correct' ? (a.by === 'team' ? 'Judge overruled!' : 'Correct!') : v === 'pending' ? 'The host is reviewing…' : 'Not quite';
+    overrulePoints = a?.overrulePoints;
+    $('#btn-overrule').hidden = overrulePoints === undefined;
+    $('#btn-overrule').disabled = false;
+    $('#btn-overrule').textContent = `Overrule judge (+${overrulePoints ?? 0})`;
     $('#r-pts').textContent = v === 'correct' ? `+${a.points}` : '';
     $('#r-yours').innerHTML = a ? `You said: <b>${esc(a.text)}</b>` : 'You didn\'t answer in time.';
     $('#r-answer').textContent = st.correctAnswer;

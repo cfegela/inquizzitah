@@ -1,7 +1,8 @@
 import { DurableObject } from 'cloudflare:workers';
 import { judgeAnswers, type JudgedBy, type Question, type Verdict } from './judge';
 
-export const MAX_PLAYERS = 40;
+export const MAX_PLAYERS = 10; // teams per game
+const MAX_NAME = 30; // team name length
 const GRACE_MS = 1500; // accept answers that arrive just after the deadline (network latency)
 /** If judging hasn't finished by then (e.g. the object restarted mid-judging), the alarm resumes it. */
 const JUDGING_RETRY_MS = 45_000;
@@ -190,7 +191,7 @@ export class GameRoom extends DurableObject<Env> {
       if (s.kicked.includes(id)) return ws.close(CLOSE.kicked, 'Removed by host');
       let p = s.players[id];
       if (!p) {
-        const name = String(msg.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 20);
+        const name = String(msg.name ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_NAME);
         if (!name) return this.error(ws, 'Please enter a team name.');
         if (s.phase === 'final') return this.error(ws, 'This game is already over.');
         if (Object.keys(s.players).length >= MAX_PLAYERS) return this.error(ws, `Sorry, the game is full (${MAX_PLAYERS} teams).`);
@@ -221,6 +222,21 @@ export class GameRoom extends DurableObject<Env> {
       }
       ws.serializeAttachment({ role: 'player' } satisfies Attachment);
       this.broadcast();
+      return;
+    }
+
+    if (msg.type === 'overrule') {
+      // A team overrules an "incorrect" ruling on its own answer during the reveal and gets the points it would
+      // have earned (speed bonus included). Once per answer, and never against a ruling the host made.
+      const pid = att.playerId;
+      const a = pid && s.players[pid] && s.phase === 'reveal' ? s.answers[s.qIndex]?.[pid] : undefined;
+      if (!a || !this.canOverrule(a)) return;
+      a.verdict = 'correct';
+      a.by = 'team';
+      a.points = this.pointsFor(a);
+      await this.save();
+      this.broadcast();
+      await this.logAnswers(s.qIndex, [pid!]);
       return;
     }
 
@@ -377,6 +393,10 @@ export class GameRoom extends DurableObject<Env> {
     ]).catch(logErr);
   }
 
+  private canOverrule(a: Answer): boolean {
+    return a.verdict === 'incorrect' && a.by !== 'host' && a.by !== 'team';
+  }
+
   private pointsFor(a: Answer): number {
     if (a.verdict !== 'correct') return 0;
     const s = this.s!;
@@ -481,7 +501,17 @@ export class GameRoom extends DurableObject<Env> {
       durationMs: this.durationMs,
       me: me ? { name: me.name, score: me.score, rank: me.rank, of: board.length } : null,
       question: this.questionView(),
-      myAnswer: a && s.phase !== 'lobby' ? { text: a.text, verdict: reveal || s.phase === 'final' ? a.verdict : undefined, points: reveal ? a.points : undefined } : null,
+      myAnswer:
+        a && s.phase !== 'lobby'
+          ? {
+              text: a.text,
+              verdict: reveal || s.phase === 'final' ? a.verdict : undefined,
+              by: reveal ? a.by : undefined,
+              points: reveal ? a.points : undefined,
+              // Points an overrule would award (what a correct answer at that moment was worth).
+              overrulePoints: reveal && this.canOverrule(a) ? this.pointsFor({ ...a, verdict: 'correct' }) : undefined,
+            }
+          : null,
       correctAnswer: reveal ? s.questions[s.qIndex].answer : null,
       leaderboard: s.phase === 'final' ? board.slice(0, LEADERBOARD_SIZE) : [],
       lobby: s.phase === 'lobby' ? Object.values(s.players).sort((a, b) => a.joinedAt - b.joinedAt).map((p) => p.name) : [],

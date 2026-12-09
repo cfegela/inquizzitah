@@ -188,7 +188,7 @@ function render(st) {
 
 function answerCard(a) {
   const label = a.verdict === 'correct' ? `✓ +${a.points}` : a.verdict === 'pending' ? '? needs ruling' : '✗';
-  const by = a.by === 'host' ? 'host' : a.by === 'ai' ? 'AI' : a.by === 'match' ? 'exact' : '';
+  const by = a.by === 'host' ? 'host' : a.by === 'team' ? 'overruled by team' : a.by === 'ai' ? 'AI' : a.by === 'match' ? 'exact' : '';
   return `<button type="button" class="ans ${a.verdict}" data-id="${esc(a.playerId)}" data-verdict="${esc(a.verdict)}">
     <span class="who"><span>${esc(a.name)}</span><span class="tag">${label}${by ? ` · ${by}` : ''}</span></span>
     <span class="what">${esc(a.text)}</span>

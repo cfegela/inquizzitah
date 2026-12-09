@@ -206,7 +206,7 @@ textarea { min-height: 5.5em; resize: none; }
 .big-pts:empty { display: none; }
 
 /* ---------- Player tiles (lobby) ---------- */
-.tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; }
+.tiles { display: grid; grid-template-columns: 1fr; gap: 0.5rem; } /* one team per row: names can be 30 characters */
 .tile {
   padding: 0.6rem 0.5rem;
   border-radius: 8px;
@@ -373,7 +373,7 @@ body.host { height: 100dvh; overflow: hidden; }
 }
 .lobby-head { display: flex; align-items: baseline; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 2vh; }
 .lobby-head h3 { font-size: 3vh; }
-.host .tiles { grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); overflow: auto; align-content: start; min-height: 0; }
+.host .tiles { grid-template-columns: repeat(2, 1fr); overflow: auto; align-content: start; min-height: 0; }
 .host .tile { font: inherit; font-weight: 600; font-size: 2.1vh; cursor: pointer; background: rgba(23, 168, 224, 0.05); color: var(--text); }
 .host .tile:hover { border-color: var(--bad); color: #fca5a5; }
 .host .tile.off { opacity: 0.45; }
@@ -396,7 +396,8 @@ body.host { height: 100dvh; overflow: hidden; }
 .reveal-right { display: grid; grid-template-rows: auto 1fr; gap: 1.5vh; min-height: 0; }
 .reveal-right h3, .final h3 { font-size: 2.6vh; color: var(--muted); font-weight: 600; }
 .reveal-right .board { overflow: auto; align-content: start; }
-.reveal-right .board li, .final .board li { font-size: 2.2vh; }
+.reveal-right .board li, .final .board li { font-size: 2vh; padding: 0.4em 0.9em; }
+.reveal-right .board, .final .board { gap: 0.3rem; }
 .answers { overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.6rem; align-content: start; }
 .ans {
   display: grid;
@@ -424,7 +425,7 @@ body.host { height: 100dvh; overflow: hidden; }
 .final .board { overflow: auto; align-content: start; max-height: 68vh; }
 .podium { display: grid; grid-template-columns: repeat(3, 1fr); align-items: end; gap: 1.2vw; }
 .podium .step { display: grid; text-align: center; gap: 0.8vh; }
-.podium .who { font-size: 3.2vh; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.podium .who { font-size: 2.8vh; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
 .podium .pts { color: var(--muted); font-size: 2.2vh; }
 .podium .block {
   display: grid;
