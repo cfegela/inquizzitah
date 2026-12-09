@@ -113,20 +113,30 @@ export function connect(path, { onMessage, onStatus, onFatal }) {
   };
 }
 
-/** Countdown number + shrinking bar that fades green → yellow → red. Server time is authoritative. */
+/**
+ * Countdown number + shrinking bar that fades green → yellow → red. Server time is authoritative.
+ * `onFinalSecond(secs)` is called once for each of the last 10 seconds (10, 9, … 1).
+ */
 export class Countdown {
-  constructor(root) {
+  constructor(root, { onFinalSecond } = {}) {
     this.num = root.querySelector('.timer-num');
     this.fill = root.querySelector('.timer-fill');
+    this.onFinalSecond = onFinalSecond;
     this.raf = 0;
   }
 
   start(deadline, durationMs, clockOffset) {
     this.stop();
+    let lastSecs = null;
     const tick = () => {
       const remaining = Math.max(0, deadline - (Date.now() + clockOffset));
       const frac = Math.min(1, remaining / durationMs);
       const secs = Math.ceil(remaining / 1000);
+      if (secs !== lastSecs) {
+        // Skip the second we start on, so reloading the page mid-countdown doesn't beep immediately.
+        if (lastSecs !== null && secs >= 1 && secs <= 10) this.onFinalSecond?.(secs);
+        lastSecs = secs;
+      }
       this.num.textContent = secs;
       this.num.classList.toggle('urgent', secs <= 10 && secs > 0);
       this.fill.style.width = `${frac * 100}%`;
@@ -144,6 +154,34 @@ export class Countdown {
   stop() {
     cancelAnimationFrame(this.raf);
   }
+}
+
+// ---------- Sound ----------
+
+let audio = null;
+
+/** Browsers only allow sound after a click or key press; call this from one (e.g. a pointerdown listener). */
+export function unlockAudio() {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return;
+  audio ??= new Ctx();
+  if (audio.state === 'suspended') audio.resume();
+}
+
+/** A short beep. Silent until unlockAudio() has run from a user gesture. */
+export function beep(freq = 880, ms = 140) {
+  if (!audio || audio.state !== 'running') return;
+  const t = audio.currentTime;
+  const osc = audio.createOscillator();
+  const gain = audio.createGain();
+  osc.type = 'sine';
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(0.35, t + 0.01);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000);
+  osc.connect(gain).connect(audio.destination);
+  osc.start(t);
+  osc.stop(t + ms / 1000 + 0.02);
 }
 
 /**

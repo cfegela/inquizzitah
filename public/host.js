@@ -1,8 +1,11 @@
-import { $, esc, connect, Countdown, categoryClass, roomFromUrl, hostStore, CLOSE, confirmModal } from './common.js';
+import { $, esc, connect, Countdown, categoryClass, roomFromUrl, hostStore, CLOSE, confirmModal, unlockAudio, beep } from './common.js';
 
 // Big-screen view for one room: /host?room=<id>. The host token comes from the landing page that created it.
 const sections = ['gone', 'lobby', 'question', 'reveal', 'final'];
-const countdown = new Countdown($('#q-timer'));
+const countdown = new Countdown($('#q-timer'), { onFinalSecond: () => beep() }); // beep each of the last 10 seconds
+// Sound needs a click or key press first; the host's "Start game" click is enough.
+addEventListener('pointerdown', unlockAudio);
+addEventListener('keydown', unlockAudio);
 const roomId = roomFromUrl();
 const token = roomId && hostStore.token(roomId);
 const inviteUrl = `${location.origin}/?room=${roomId}`;
@@ -54,16 +57,19 @@ $('#btn-start').onclick = () => conn.send({ type: 'start' });
 $('#btn-next').onclick = () => conn.send({ type: 'next' });
 $('#btn-end').onclick = () => conn.send({ type: 'end' });
 $('#btn-close').onclick = async () => {
-  if (last && last.phase !== 'final') {
-    const ok = await confirmModal({
-      title: 'End game?',
-      message: 'This closes the room and sends every team back to the home screen.',
-      confirmText: 'End game',
-      danger: true,
-    });
-    if (!ok) return;
-  }
-  conn.send({ type: 'close' });
+  const phase = last?.phase;
+  // On the results screen this button is "Close game": send everyone home.
+  if (phase === 'final') return conn.send({ type: 'close' });
+  const inLobby = phase === 'lobby';
+  const ok = await confirmModal({
+    title: 'End game?',
+    message: inLobby
+      ? 'The game hasn\'t started, so this closes the room and sends every team back to the home screen.'
+      : 'This ends the game for everyone and shows the final results. Answers to a question that hasn\'t been judged yet won\'t count.',
+    confirmText: 'End game',
+    danger: true,
+  });
+  if (ok) conn.send({ type: inLobby ? 'close' : 'finish' });
 };
 $('#btn-copy').onclick = async () => {
   const btn = $('#btn-copy');

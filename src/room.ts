@@ -287,6 +287,11 @@ export class GameRoom extends DurableObject<Env> {
         await this.logAnswers(s.qIndex, [String(msg.playerId)]);
         break;
       }
+      case 'finish':
+        // "End game" mid-game: skip to the final results. Answers to a question that hasn't been judged yet
+        // don't count (they have no points). Any pending question/judging alarm is replaced by the expiry alarm.
+        if (s.phase === 'question' || s.phase === 'judging' || s.phase === 'reveal') await this.finish();
+        break;
       case 'close':
         await this.close();
         break;

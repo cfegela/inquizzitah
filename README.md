@@ -11,7 +11,7 @@ Multiplayer trivia for the Adirondack Land Trust holiday party. On the big scree
 
 ## Game rules
 - **Rooms:** anyone can host; each game is its own room, so games never block each other. Each browser can host one active game at a time (tracked with an anonymous cookie); hosting again offers to return to the current game or end it and start a new one. The host token is saved in that browser, so the host screen survives a refresh, and the landing page offers **Return to your game**.
-- **Ending:** the host can press **End game** at any time. Every phone and host screen in that room goes to a "Game over" card with a button back home. Teams can **Leave game** from their phone and rejoin later from the invite link as the same team. A team the host removes can't rejoin from that phone. Rooms are wiped automatically 24 hours after their last activity.
+- **Ending:** the host can press **End game** at any time. Mid-game it jumps straight to the final results on the big screen and every phone (answers to a question that hasn't been judged yet don't count); then **Close game** sends everyone to a "Game over" card with a button back home. In the lobby, **End game** just closes the room. Teams can **Leave game** from their phone and rejoin later from the invite link as the same team. A team the host removes can't rejoin from that phone. Rooms are wiped automatically 24 hours after their last activity.
 - A refresh on a phone rejoins automatically (the team id is saved per room).
 - Up to 10 teams (one phone per team), with team names up to 30 characters. Late joiners are allowed (they start at 0).
 - 90 seconds per question. The question always runs the full time, so answers are never revealed early; the host can press **End question now** to cut it short.
@@ -19,6 +19,7 @@ Multiplayer trivia for the Adirondack Land Trust holiday party. On the big scree
 - On the reveal screen the host can click any answer to flip its ruling. Scores update live.
 - A team whose answer was ruled incorrect can tap **Overrule judge** on its phone during the reveal. That counts the answer as correct and awards the points it would have earned (speed bonus included). Once per answer, and not against a ruling the host made; the host can still flip it back.
 - Host keyboard: **Space / Enter / →** starts the game or goes to the next question.
+- The big screen beeps once a second for the last 10 seconds of each question (browsers only play sound after a click or key press on the page, so the host's **Start game** click turns it on).
 
 ## Questions
 Edit `questions.json` (`accepted` = alternate spellings for instant matching; `notes` = guidance for the AI judge), then:
