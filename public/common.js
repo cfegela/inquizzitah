@@ -1,5 +1,8 @@
 // Shared helpers for the host screen and player phones.
 
+// Keys from the old single-room version; they could leave a browser stuck in a dead game.
+for (const k of ['alt.player', 'alt.host']) localStorage.removeItem(k);
+
 export const $ = (sel, root = document) => root.querySelector(sel);
 
 export function esc(s) {
@@ -12,6 +15,34 @@ export function categoryClass(cat) {
   if (c.startsWith('flora') || c.includes('fauna')) return 'cat-flora';
   return 'cat-history';
 }
+
+/** WebSocket close codes sent by the server (mirror of CLOSE in src/room.ts). */
+export const CLOSE = { otherTab: 4000, kicked: 4001, ended: 4002, notHost: 4003, notFound: 4004 };
+
+const ROOM_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** The room id from `?room=`, or null when there is none (or it is malformed). */
+export function roomFromUrl() {
+  const id = (new URLSearchParams(location.search).get('room') || '').trim().toLowerCase();
+  return ROOM_RE.test(id) ? id : null;
+}
+
+/** Host tokens are kept per room, plus a pointer to the most recent room this browser created. */
+export const hostStore = {
+  token: (roomId) => localStorage.getItem(`alt.host.${roomId}`),
+  save(roomId, token) {
+    localStorage.setItem(`alt.host.${roomId}`, token);
+    localStorage.setItem('alt.lastHost', JSON.stringify({ roomId, at: Date.now() }));
+  },
+  last() {
+    const v = JSON.parse(localStorage.getItem('alt.lastHost') || 'null');
+    return v && ROOM_RE.test(v.roomId) && hostStore.token(v.roomId) ? v : null;
+  },
+  forget(roomId) {
+    localStorage.removeItem(`alt.host.${roomId}`);
+    if (JSON.parse(localStorage.getItem('alt.lastHost') || 'null')?.roomId === roomId) localStorage.removeItem('alt.lastHost');
+  },
+};
 
 export function ordinal(n) {
   const s = ['th', 'st', 'nd', 'rd'];
@@ -75,7 +106,15 @@ export function connect(path, { onOpen, onMessage, onStatus, onFatal }) {
   });
 
   open();
-  return { send };
+  return {
+    send,
+    stop() {
+      stopped = true;
+      clearTimeout(retryTimer);
+      clearInterval(pingTimer);
+      ws?.close();
+    },
+  };
 }
 
 /** Countdown number + shrinking bar that fades green → yellow → red. Server time is authoritative. */
@@ -109,4 +148,41 @@ export class Countdown {
   stop() {
     cancelAnimationFrame(this.raf);
   }
+}
+
+/**
+ * Styled confirm dialog (replaces window.confirm). Resolves true if the user confirms.
+ * Escape or clicking the backdrop cancels.
+ */
+export function confirmModal({ title, message, confirmText = 'Confirm', cancelText = 'Cancel', danger = false }) {
+  return new Promise((resolve) => {
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.innerHTML = `
+      <div class="modal-card" role="dialog" aria-modal="true">
+        <h3 class="${danger ? 'danger' : ''}">${esc(title)}</h3>
+        <p class="muted">${esc(message)}</p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" data-act="no">${esc(cancelText)}</button>
+          <button type="button" class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-act="yes">${esc(confirmText)}</button>
+        </div>
+      </div>`;
+    const done = (ok) => {
+      document.removeEventListener('keydown', onKey, true);
+      overlay.remove();
+      resolve(ok);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') done(false);
+      e.stopPropagation(); // keep host keyboard shortcuts from firing behind the dialog
+    };
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) done(false);
+      const act = e.target.closest('[data-act]')?.dataset.act;
+      if (act) done(act === 'yes');
+    });
+    document.addEventListener('keydown', onKey, true);
+    document.body.append(overlay);
+    overlay.querySelector('[data-act="yes"]').focus();
+  });
 }

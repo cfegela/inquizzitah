@@ -24,9 +24,10 @@ interface Answer {
 }
 
 interface State {
-  code: string;
+  code: string; // room id (also the D1 game code)
   hostToken: string;
   createdAt: number;
+  closed: boolean; // the host ended the game; nobody can join or reconnect
   phase: Phase;
   questions: Question[];
   qIndex: number;
@@ -39,6 +40,22 @@ interface State {
 
 type Attachment = { role: 'host' } | { role: 'player'; playerId?: string };
 
+/** Rooms are wiped this long after their last phase change (abandoned lobbies, finished games). */
+const EXPIRE_MS = 24 * 60 * 60 * 1000;
+
+/** WebSocket close codes the clients understand (4000+ means "stop reconnecting"). */
+export const CLOSE = {
+  otherTab: 4000,
+  kicked: 4001,
+  ended: 4002,
+  notHost: 4003,
+  notFound: 4004,
+} as const;
+
+/**
+ * One GameRoom per game. The host creates a room, gets an invite link / QR code for it, and players
+ * join from that link. The host can end the room at any time, which sends everyone back to the landing page.
+ */
 export class GameRoom extends DurableObject<Env> {
   private s: State | null = null;
 
@@ -57,18 +74,27 @@ export class GameRoom extends DurableObject<Env> {
     await this.ctx.storage.put('state', this.s);
   }
 
+  /** Outside a running question the alarm is used to expire the room. */
+  private async scheduleExpiry() {
+    await this.ctx.storage.setAlarm(Date.now() + EXPIRE_MS);
+  }
+
   // ---------- RPC from the Worker ----------
 
-  async init(code: string, hostToken: string): Promise<void> {
+  /** Set up a brand-new room. Fails if the id is already in use. */
+  async init(roomId: string, hostToken: string): Promise<void> {
     if (this.s) throw new Error('Room already exists');
     const { results } = await this.env.DB.prepare(
       'SELECT id, category, prompt, answer, accepted, notes FROM questions WHERE active = 1 ORDER BY sort_order, id',
     ).all<{ id: number; category: string; prompt: string; answer: string; accepted: string; notes: string }>();
     if (!results.length) throw new Error('No questions in the database');
+
+    const now = Date.now();
     this.s = {
-      code,
+      code: roomId,
       hostToken,
-      createdAt: Date.now(),
+      createdAt: now,
+      closed: false,
       phase: 'lobby',
       questions: results.map((r) => ({ ...r, accepted: safeJsonArray(r.accepted) })),
       qIndex: -1,
@@ -79,34 +105,61 @@ export class GameRoom extends DurableObject<Env> {
       answers: {},
     };
     await this.save();
+    await this.scheduleExpiry();
+    await this.env.DB.prepare('INSERT INTO games (code, created_at) VALUES (?, ?)').bind(roomId, now).run().catch(logErr);
+  }
+
+  /** End the room for everyone (host "End game" button, or the admin endpoint). */
+  async close(): Promise<void> {
+    const s = this.s;
+    if (!s || s.closed) return;
+    s.closed = true;
+    await this.save();
+    await this.scheduleExpiry();
+    for (const ws of this.ctx.getWebSockets()) {
+      try {
+        ws.close(CLOSE.ended, 'The host ended this game');
+      } catch {}
+    }
   }
 
   async info() {
-    if (!this.s) return { exists: false as const };
-    return { exists: true as const, phase: this.s.phase, players: Object.keys(this.s.players).length, max: MAX_PLAYERS };
+    const s = this.s;
+    return {
+      exists: !!s,
+      closed: s?.closed ?? false,
+      phase: s?.phase ?? null,
+      players: s ? Object.keys(s.players).length : 0,
+      max: MAX_PLAYERS,
+    };
   }
 
   // ---------- WebSockets ----------
 
   async fetch(req: Request): Promise<Response> {
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('Expected WebSocket', { status: 426 });
-    if (!this.s) return new Response('Game not found', { status: 404 });
     const url = new URL(req.url);
     const role = url.searchParams.get('role') === 'host' ? 'host' : 'player';
-    if (role === 'host' && url.searchParams.get('token') !== this.s.hostToken) {
-      return new Response('Forbidden', { status: 403 });
+
+    // Always accept, then close with a meaningful code, so the browser can show why instead of retrying forever.
+    const { 0: client, 1: server } = new WebSocketPair();
+    const s = this.s;
+    if (!s || s.closed || (role === 'host' && url.searchParams.get('token') !== s.hostToken)) {
+      server.accept();
+      const code = !s ? CLOSE.notFound : s.closed ? CLOSE.ended : CLOSE.notHost;
+      server.close(code, 'Unavailable');
+      return new Response(null, { status: 101, webSocket: client });
     }
 
-    const { 0: client, 1: server } = new WebSocketPair();
     this.ctx.acceptWebSocket(server, [role]);
     server.serializeAttachment({ role } satisfies Attachment);
     if (role === 'host') this.send(server, this.hostView());
-    else this.send(server, { type: 'hello', phase: this.s.phase });
+    else this.send(server, { type: 'hello', phase: s.phase });
     return new Response(null, { status: 101, webSocket: client });
   }
 
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
-    if (!this.s || typeof raw !== 'string' || raw.length > 2000) return;
+    if (typeof raw !== 'string' || raw.length > 2000) return;
     let msg: Record<string, unknown>;
     try {
       msg = JSON.parse(raw);
@@ -114,6 +167,7 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
     if (msg.type === 'ping') return this.send(ws, { type: 'pong' });
+    if (!this.s || this.s.closed) return;
     const att = ws.deserializeAttachment() as Attachment;
     if (att.role === 'host') await this.onHost(msg);
     else await this.onPlayer(ws, att, msg);
@@ -126,8 +180,8 @@ export class GameRoom extends DurableObject<Env> {
     this.broadcast();
   }
 
-  async webSocketError() {
-    this.broadcast();
+  async webSocketError(ws: WebSocket) {
+    await this.webSocketClose(ws, 1011);
   }
 
   // ---------- Player actions ----------
@@ -137,7 +191,7 @@ export class GameRoom extends DurableObject<Env> {
     if (msg.type === 'join') {
       const id = String(msg.playerId ?? '').slice(0, 64);
       if (id.length < 16) return this.error(ws, 'Bad player id');
-      if (s.kicked.includes(id)) return ws.close(4001, 'Removed by host');
+      if (s.kicked.includes(id)) return ws.close(CLOSE.kicked, 'Removed by host');
       let p = s.players[id];
       if (!p) {
         const name = String(msg.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 20);
@@ -154,10 +208,22 @@ export class GameRoom extends DurableObject<Env> {
       // One live connection per player: close any older tab/phone session.
       for (const other of this.ctx.getWebSockets('player')) {
         const oa = other.deserializeAttachment() as Attachment;
-        if (other !== ws && oa.role === 'player' && oa.playerId === id) other.close(4000, 'Opened in another tab');
+        if (other !== ws && oa.role === 'player' && oa.playerId === id) other.close(CLOSE.otherTab, 'Opened in another tab');
       }
       ws.serializeAttachment({ role: 'player', playerId: id } satisfies Attachment);
       this.send(ws, { type: 'joined', playerId: id, name: p.name });
+      this.broadcast();
+      return;
+    }
+
+    if (msg.type === 'leave') {
+      // Leaving the lobby frees the name; mid-game the player keeps their score on the board.
+      const pid = att.playerId;
+      if (pid && s.players[pid] && s.phase === 'lobby') {
+        delete s.players[pid];
+        await this.save();
+      }
+      ws.serializeAttachment({ role: 'player' } satisfies Attachment);
       this.broadcast();
       return;
     }
@@ -172,8 +238,7 @@ export class GameRoom extends DurableObject<Env> {
       if (!text) return this.error(ws, 'Type an answer first.');
       qa[pid] = { text, at: Math.min(Date.now(), s.deadline), points: 0 };
       await this.save();
-      if (this.everyoneAnswered()) await this.endQuestion();
-      else this.broadcast();
+      this.broadcast(); // the question always runs until the timer (or the host) ends it
     }
   }
 
@@ -210,6 +275,9 @@ export class GameRoom extends DurableObject<Env> {
         await this.logAnswers(s.qIndex, [String(msg.playerId)]);
         break;
       }
+      case 'close':
+        await this.close();
+        break;
       case 'kick': {
         const pid = String(msg.playerId);
         if (!s.players[pid]) break;
@@ -219,10 +287,9 @@ export class GameRoom extends DurableObject<Env> {
         await this.save();
         for (const ws of this.ctx.getWebSockets('player')) {
           const a = ws.deserializeAttachment() as Attachment;
-          if (a.role === 'player' && a.playerId === pid) ws.close(4001, 'Removed by host');
+          if (a.role === 'player' && a.playerId === pid) ws.close(CLOSE.kicked, 'Removed by host');
         }
-        if (s.phase === 'question' && this.everyoneAnswered()) await this.endQuestion();
-        else this.broadcast();
+        this.broadcast();
         break;
       }
     }
@@ -244,7 +311,20 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   async alarm() {
-    if (this.s?.phase === 'question' && Date.now() >= this.s.deadline) await this.endQuestion();
+    const s = this.s;
+    if (!s) return;
+    if (s.phase === 'question' && !s.closed) {
+      if (Date.now() >= s.deadline) await this.endQuestion();
+      return;
+    }
+    // Room expired: wipe it.
+    for (const ws of this.ctx.getWebSockets()) {
+      try {
+        ws.close(CLOSE.ended, 'This game has expired');
+      } catch {}
+    }
+    await this.ctx.storage.deleteAll();
+    this.s = null;
   }
 
   private async endQuestion() {
@@ -271,6 +351,7 @@ export class GameRoom extends DurableObject<Env> {
     }
     s.phase = 'reveal';
     await this.save();
+    await this.scheduleExpiry();
     this.broadcast();
     await this.logAnswers(i, Object.keys(qa));
   }
@@ -279,6 +360,7 @@ export class GameRoom extends DurableObject<Env> {
     const s = this.s!;
     s.phase = 'final';
     await this.save();
+    await this.scheduleExpiry();
     this.broadcast();
     const board = this.leaderboard();
     await this.env.DB.batch([
@@ -305,13 +387,6 @@ export class GameRoom extends DurableObject<Env> {
       if (ws.readyState === WebSocket.OPEN && a.role === 'player' && a.playerId && this.s!.players[a.playerId]) ids.add(a.playerId);
     }
     return ids;
-  }
-
-  private everyoneAnswered(): boolean {
-    const s = this.s!;
-    const qa = s.answers[s.qIndex] ?? {};
-    const ids = this.connectedPlayerIds();
-    return ids.size > 0 && [...ids].every((id) => qa[id]);
   }
 
   private scores(): Map<string, number> {
@@ -368,7 +443,7 @@ export class GameRoom extends DurableObject<Env> {
       type: 'state',
       role: 'host',
       serverNow: Date.now(),
-      code: s.code,
+      roomId: s.code,
       phase: s.phase,
       qIndex: s.qIndex,
       total: s.questions.length,
@@ -409,11 +484,13 @@ export class GameRoom extends DurableObject<Env> {
       myAnswer: a && s.phase !== 'lobby' ? { text: a.text, verdict: reveal || s.phase === 'final' ? a.verdict : undefined, points: reveal ? a.points : undefined } : null,
       correctAnswer: reveal ? s.questions[s.qIndex].answer : null,
       leaderboard: s.phase === 'final' ? board.slice(0, LEADERBOARD_SIZE) : [],
+      lobby: s.phase === 'lobby' ? Object.values(s.players).sort((a, b) => a.joinedAt - b.joinedAt).map((p) => p.name) : [],
+      maxPlayers: MAX_PLAYERS,
     };
   }
 
   private broadcast() {
-    if (!this.s) return;
+    if (!this.s || this.s.closed) return;
     const board = this.leaderboard();
     let host: string | null = null;
     for (const ws of this.ctx.getWebSockets()) {

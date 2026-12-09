@@ -1,8 +1,11 @@
-import { $, esc, connect, Countdown, categoryClass } from './common.js';
+import { $, esc, connect, Countdown, categoryClass, roomFromUrl, hostStore, CLOSE, confirmModal } from './common.js';
 
-const STORE = 'alt.host';
-const sections = ['pin-screen', 'lobby', 'question', 'reveal', 'final'];
+// Big-screen view for one room: /host.html?room=<id>. The host token comes from the landing page that created it.
+const sections = ['gone', 'lobby', 'question', 'reveal', 'final'];
 const countdown = new Countdown($('#q-timer'));
+const roomId = roomFromUrl();
+const token = roomId && hostStore.token(roomId);
+const inviteUrl = `${location.origin}/?room=${roomId}`;
 let conn = null;
 let last = null; // last state from server
 let seenPlayers = new Set();
@@ -12,52 +15,35 @@ function show(id) {
   for (const s of sections) $(`#${s}`).hidden = s !== id;
 }
 
-// ---------- Boot ----------
-
-async function boot() {
-  const saved = JSON.parse(localStorage.getItem(STORE) || 'null');
-  if (saved?.code && saved?.hostToken) {
-    const info = await fetch(`/api/games/${saved.code}`).then((r) => r.json()).catch(() => null);
-    if (info?.exists) return start(saved);
-    localStorage.removeItem(STORE);
-  }
-  show('pin-screen');
-  $('#pin').focus();
+function gone(title, msg) {
+  conn?.stop();
+  countdown.stop();
+  $('#conn').hidden = true;
+  last = null;
+  $('#controls').hidden = true;
+  $('#meta').hidden = true;
+  show('gone');
+  $('#gone-title').textContent = title;
+  $('#gone-msg').textContent = msg;
 }
 
-$('#pin-screen').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  $('#pin-error').textContent = '';
-  const btn = e.submitter;
-  btn.disabled = true;
-  try {
-    const res = await fetch('/api/games', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ pin: $('#pin').value }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Could not create game');
-    localStorage.setItem(STORE, JSON.stringify(data));
-    start(data);
-  } catch (err) {
-    $('#pin-error').textContent = err.message;
-  } finally {
-    btn.disabled = false;
-  }
-});
+$('#btn-home').onclick = () => location.assign('/');
 
-function start({ code, hostToken }) {
-  const link = `${location.origin}/play?g=${code}`;
-  $('#qr').src = `/api/games/${code}/qr.svg`;
-  $('#join-link').textContent = link.replace(/^https?:\/\//, '');
-  $('#join-code').textContent = code;
-  conn = connect(`/ws/${code}?role=host&token=${encodeURIComponent(hostToken)}`, {
+// ---------- Boot ----------
+
+function start() {
+  if (!roomId) return location.replace('/');
+  if (!token) return gone('Not your game', "This screen isn't hosting this game. Go back home to host a new one.");
+  $('#qr').src = `/api/rooms/${roomId}/qr.svg`;
+  $('#join-link').textContent = `${location.host}/?room=${roomId.slice(0, 8)}…`;
+  conn = connect(`/ws/${roomId}?role=host&token=${encodeURIComponent(token)}`, {
     onMessage: (msg) => msg.type === 'state' && render(msg),
     onStatus: (ok) => ($('#conn').hidden = ok),
-    onFatal: () => {
-      localStorage.removeItem(STORE);
-      location.reload();
+    onFatal: (code) => {
+      hostStore.forget(roomId);
+      if (code === CLOSE.ended) location.assign('/'); // we (or another host tab) ended it
+      else if (code === CLOSE.notFound) gone('Game not found', 'This game has expired or no longer exists.');
+      else gone('Not your game', "This screen isn't hosting this game.");
     },
   });
 }
@@ -67,10 +53,27 @@ function start({ code, hostToken }) {
 $('#btn-start').onclick = () => conn.send({ type: 'start' });
 $('#btn-next').onclick = () => conn.send({ type: 'next' });
 $('#btn-end').onclick = () => conn.send({ type: 'end' });
-$('#btn-new').onclick = () => {
-  if (last && last.phase !== 'final' && !confirm('Leave this game and start a new one?')) return;
-  localStorage.removeItem(STORE);
-  location.reload();
+$('#btn-close').onclick = async () => {
+  if (last && last.phase !== 'final') {
+    const ok = await confirmModal({
+      title: 'End game?',
+      message: 'This closes the room and sends every player back to the home screen.',
+      confirmText: 'End game',
+      danger: true,
+    });
+    if (!ok) return;
+  }
+  conn.send({ type: 'close' });
+};
+$('#btn-copy').onclick = async () => {
+  const btn = $('#btn-copy');
+  try {
+    await navigator.clipboard.writeText(inviteUrl);
+    btn.textContent = 'Copied!';
+  } catch {
+    prompt('Invite link:', inviteUrl);
+  }
+  setTimeout(() => (btn.textContent = 'Copy invite link'), 2000);
 };
 
 document.addEventListener('keydown', (e) => {
@@ -82,9 +85,16 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-$('#lobby-players').addEventListener('click', (e) => {
-  const chip = e.target.closest('[data-id]');
-  if (chip && confirm(`Remove "${chip.dataset.name}" from the game?`)) conn.send({ type: 'kick', playerId: chip.dataset.id });
+$('#lobby-players').addEventListener('click', async (e) => {
+  const tile = e.target.closest('[data-id]');
+  if (!tile) return;
+  const ok = await confirmModal({
+    title: 'Remove player?',
+    message: `Remove "${tile.dataset.name}" from the game? They won't be able to rejoin.`,
+    confirmText: 'Remove',
+    danger: true,
+  });
+  if (ok) conn.send({ type: 'kick', playerId: tile.dataset.id });
 });
 
 $('#r-answers').addEventListener('click', (e) => {
@@ -101,8 +111,9 @@ function render(st) {
   const offset = st.serverNow - Date.now();
   const q = st.question;
 
+  $('#meta').hidden = false;
   $('#meta').textContent =
-    st.phase === 'lobby' ? `${st.total} questions` : st.phase === 'final' ? 'Game over' : `Question ${st.qIndex + 1} / ${st.total}`;
+    st.phase === 'lobby' ? `${st.total} questions` : st.phase === 'final' ? 'Game over' : `Question ${st.qIndex + 1} of ${st.total}`;
 
   $('#controls').hidden = false;
   $('#btn-start').hidden = st.phase !== 'lobby';
@@ -120,10 +131,10 @@ function render(st) {
     $('#player-count').textContent = `${st.players.length} / ${st.maxPlayers} players`;
     $('#lobby-players').innerHTML = st.players.length
       ? st.players
-          .map((p) => `<button type="button" class="chip ${p.connected ? '' : 'off'} ${seenPlayers.has(p.id) ? '' : 'chip-pop'}"
+          .map((p) => `<button type="button" class="tile ${p.connected ? '' : 'off'} ${seenPlayers.has(p.id) ? '' : 'new'}"
               data-id="${esc(p.id)}" data-name="${esc(p.name)}" title="Click to remove">${esc(p.name)}</button>`)
           .join('')
-      : '<span class="muted">Waiting for players…</span>';
+      : '<div class="tile empty">Waiting for players to join…</div>';
     seenPlayers = new Set(st.players.map((p) => p.id));
     return;
   }
@@ -132,7 +143,6 @@ function render(st) {
     show('question');
     $('#q-cat').textContent = q.category;
     $('#q-cat').className = `pill ${categoryClass(q.category)}`;
-    $('#q-num').textContent = `Question ${st.qIndex + 1} of ${st.total}`;
     $('#q-prompt').textContent = q.prompt;
     const judging = st.phase === 'judging';
     $('#judging').hidden = !judging;
@@ -165,10 +175,11 @@ function render(st) {
 
   if (st.phase === 'final') {
     show('final');
-    $('#btn-new').hidden = false;
+    $('#btn-close').textContent = 'Close game';
+    $('#btn-close').className = 'btn btn-primary';
     const top = st.leaderboard;
     const step = (r, cls, n) =>
-      r ? `<div class="step ${cls}"><div class="who">${esc(r.name)}</div><div class="pts">${r.score} pts</div><div class="block">${n}</div></div>`
+      r ? `<div class="step ${cls}"><div class="who">${esc(r.name)}</div><div class="pts">${r.score} pts</div><div class="block">${r.rank}</div></div>`
         : `<div class="step ${cls}"></div>`;
     $('#podium').innerHTML = step(top[1], 'p2', 2) + step(top[0], 'p1', 1) + step(top[2], 'p3', 3);
     $('#f-board').innerHTML = boardRows(top);
@@ -190,4 +201,4 @@ function boardRows(rows) {
     .join('');
 }
 
-boot();
+start();

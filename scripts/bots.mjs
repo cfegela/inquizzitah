@@ -1,11 +1,10 @@
 // Load test: creates a game, joins N bot players, and plays through every question automatically.
-// Usage: node scripts/bots.mjs [--url http://localhost:8787] [--pin 1225] [--players 40] [--questions 20]
+// Usage: node scripts/bots.mjs [--url http://localhost:8787] [--players 40] [--questions 20]
 const arg = (name, def) => {
   const i = process.argv.indexOf(`--${name}`);
   return i > -1 ? process.argv[i + 1] : def;
 };
 const BASE = arg('url', 'http://localhost:8787');
-const PIN = arg('pin', process.env.HOST_PIN || '1225');
 const N = Number(arg('players', 40));
 const MAX_Q = Number(arg('questions', 99));
 const WS = BASE.replace(/^http/, 'ws');
@@ -22,16 +21,12 @@ const POOL = [
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const res = await fetch(`${BASE}/api/games`, {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ pin: PIN }),
-});
+const res = await fetch(`${BASE}/api/rooms`, { method: 'POST' });
 const game = await res.json();
-if (!res.ok) throw new Error(JSON.stringify(game));
-console.log(`Game ${game.code}: watch it at ${BASE}/host (or join at ${BASE}/play?g=${game.code})`);
+if (!res.ok) throw new Error(game.error || JSON.stringify(game));
+console.log(`Room created; join at ${BASE}/?room=${game.roomId}`);
 
-const host = new WebSocket(`${WS}/ws/${game.code}?role=host&token=${game.hostToken}`);
+const host = new WebSocket(`${WS}/ws/${game.roomId}?role=host&token=${game.hostToken}`);
 let lastPhase = '';
 let lastQ = -1;
 const t0 = Date.now();
@@ -40,6 +35,10 @@ let judgingStart = 0;
 host.onmessage = async (e) => {
   const st = JSON.parse(e.data);
   if (st.type !== 'state') return;
+  if (st.phase === 'question' && st.players.length && st.answeredCount >= st.players.length && host.ended !== st.qIndex) {
+    host.ended = st.qIndex;
+    host.send(JSON.stringify({ type: 'end' }));
+  }
   const key = `${st.phase}:${st.qIndex}`;
   if (key === `${lastPhase}:${lastQ}`) return;
   lastPhase = st.phase;
@@ -61,9 +60,10 @@ host.onmessage = async (e) => {
 };
 
 function finish(st) {
+  host.send(JSON.stringify({ type: 'close' }));
   console.log(`\nDone in ${((Date.now() - t0) / 1000).toFixed(1)}s. Top 5:`);
   for (const r of (st.leaderboard || []).slice(0, 5)) console.log(`  ${r.rank}. ${r.name} ${r.score}`);
-  process.exit(0);
+  setTimeout(() => process.exit(0), 300);
 }
 
 await new Promise((r) => (host.onopen = r));
@@ -72,11 +72,11 @@ await new Promise((r) => (host.onopen = r));
 const bots = await Promise.all(
   Array.from({ length: N }, (_, i) =>
     new Promise((resolve) => {
-      const ws = new WebSocket(`${WS}/ws/${game.code}?role=player`);
+      const ws = new WebSocket(`${WS}/ws/${game.roomId}?role=player`);
       let q = -1;
-      ws.onopen = () => ws.send(JSON.stringify({ type: 'join', playerId: crypto.randomUUID(), name: `Bot ${i + 1}` }));
       ws.onmessage = (e) => {
         const m = JSON.parse(e.data);
+        if (m.type === 'hello') ws.send(JSON.stringify({ type: 'join', playerId: crypto.randomUUID(), name: `Bot ${i + 1}` }));
         if (m.type === 'joined') resolve(ws);
         if (m.type === 'error') console.log(`Bot ${i + 1}: ${m.message}`);
         if (m.type === 'state' && m.phase === 'question' && m.qIndex !== q) {
@@ -91,10 +91,10 @@ console.log(`${bots.length} bots joined.`);
 
 // One extra player beyond the cap should be rejected.
 if (N >= 40) {
-  const extra = new WebSocket(`${WS}/ws/${game.code}?role=player`);
-  extra.onopen = () => extra.send(JSON.stringify({ type: 'join', playerId: crypto.randomUUID(), name: 'Bot overflow' }));
+  const extra = new WebSocket(`${WS}/ws/${game.roomId}?role=player`);
   extra.onmessage = (e) => {
     const m = JSON.parse(e.data);
+    if (m.type === 'hello') return extra.send(JSON.stringify({ type: 'join', playerId: crypto.randomUUID(), name: 'Bot overflow' }));
     if (m.type === 'error') console.log(`Overflow player rejected as expected: "${m.message}"`);
     extra.close();
   };

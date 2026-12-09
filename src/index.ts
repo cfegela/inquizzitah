@@ -3,9 +3,7 @@ import { GameRoom } from './room';
 
 export { GameRoom };
 
-// No look-alike letters (I/O/L/0/1), so codes are easy to read off a projector.
-const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ';
-const CODE_RE = /^[A-Z]{4}$/;
+const ROOM_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export default {
   async fetch(req, env): Promise<Response> {
@@ -13,61 +11,48 @@ export default {
     const path = url.pathname;
     let m: RegExpMatchArray | null;
 
-    if (path === '/api/games' && req.method === 'POST') return createGame(req, env);
-
-    if ((m = path.match(/^\/api\/games\/([A-Za-z]{4})$/))) {
-      const code = m[1].toUpperCase();
-      return json(await room(env, code).info());
+    // Create a room; the caller becomes its host.
+    if (path === '/api/rooms' && req.method === 'POST') {
+      const roomId = crypto.randomUUID();
+      const hostToken = crypto.randomUUID();
+      try {
+        await room(env, roomId).init(roomId, hostToken);
+      } catch (e) {
+        return json({ error: e instanceof Error ? e.message : 'Could not create a game' }, 500);
+      }
+      return json({ roomId, hostToken });
     }
 
-    if ((m = path.match(/^\/api\/games\/([A-Za-z]{4})\/qr\.svg$/))) {
-      const code = m[1].toUpperCase();
-      return qrSvg(`${url.origin}/play?g=${code}`);
+    if ((m = path.match(/^\/api\/rooms\/([^/]+)(\/qr\.svg)?$/)) && req.method === 'GET') {
+      const roomId = m[1].toLowerCase();
+      if (!ROOM_RE.test(roomId)) return json({ exists: false }, 404);
+      if (m[2]) return qrSvg(`${url.origin}/?room=${roomId}`);
+      return json(await room(env, roomId).info());
     }
 
-    if ((m = path.match(/^\/ws\/([A-Za-z]{4})$/))) {
-      const code = m[1].toUpperCase();
-      if (!CODE_RE.test(code)) return new Response('Not found', { status: 404 });
-      return room(env, code).fetch(req);
+    if ((m = path.match(/^\/ws\/([^/]+)$/))) {
+      const roomId = m[1].toLowerCase();
+      if (!ROOM_RE.test(roomId)) return new Response('Not found', { status: 404 });
+      return room(env, roomId).fetch(req);
     }
 
-    if (path.startsWith('/api/') || path.startsWith('/ws/')) return json({ error: 'Not found' }, 404);
+    // Maintenance: end a room for everyone. Requires the ADMIN_TOKEN secret (not used by the game UI).
+    if ((m = path.match(/^\/api\/admin\/rooms\/([^/]+)\/close$/)) && req.method === 'POST') {
+      const auth = req.headers.get('Authorization') ?? '';
+      if (!env.ADMIN_TOKEN || auth !== `Bearer ${env.ADMIN_TOKEN}`) return json({ error: 'Forbidden' }, 403);
+      const roomId = m[1].toLowerCase();
+      if (!ROOM_RE.test(roomId)) return json({ error: 'Bad room id' }, 400);
+      await room(env, roomId).close();
+      return json({ ok: true });
+    }
+
+    if (path.startsWith('/api/') || path.startsWith('/ws')) return json({ error: 'Not found' }, 404);
     return env.ASSETS.fetch(req);
   },
 } satisfies ExportedHandler<Env>;
 
-function room(env: Env, code: string) {
-  return env.ROOMS.get(env.ROOMS.idFromName(code));
-}
-
-async function createGame(req: Request, env: Env): Promise<Response> {
-  const body = (await req.json().catch(() => ({}))) as { pin?: unknown };
-  if (!env.HOST_PIN) return json({ error: 'HOST_PIN is not configured on the server.' }, 500);
-  if (!timingSafeEqual(String(body.pin ?? ''), env.HOST_PIN)) {
-    await new Promise((r) => setTimeout(r, 750)); // slow down guessing
-    return json({ error: 'Wrong PIN' }, 403);
-  }
-
-  for (let attempt = 0; attempt < 10; attempt++) {
-    const code = randomCode();
-    const inserted = await env.DB.prepare('INSERT OR IGNORE INTO games (code, created_at) VALUES (?, ?)')
-      .bind(code, Date.now())
-      .run();
-    if (!inserted.meta.changes) continue; // code already used
-    const hostToken = crypto.randomUUID();
-    try {
-      await room(env, code).init(code, hostToken);
-    } catch (e) {
-      return json({ error: e instanceof Error ? e.message : 'Could not create game' }, 500);
-    }
-    return json({ code, hostToken });
-  }
-  return json({ error: 'Could not allocate a game code' }, 500);
-}
-
-function randomCode(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(4));
-  return [...bytes].map((b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
+function room(env: Env, roomId: string) {
+  return env.ROOMS.get(env.ROOMS.idFromName(roomId));
 }
 
 function qrSvg(data: string): Response {
@@ -78,15 +63,6 @@ function qrSvg(data: string): Response {
   return new Response(svg, {
     headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=3600' },
   });
-}
-
-function timingSafeEqual(a: string, b: string): boolean {
-  const enc = new TextEncoder();
-  const x = enc.encode(a);
-  const y = enc.encode(b);
-  let diff = x.length ^ y.length;
-  for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
-  return diff === 0;
 }
 
 function json(data: unknown, status = 200): Response {

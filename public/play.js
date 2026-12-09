@@ -1,97 +1,158 @@
-import { $, esc, connect, Countdown, categoryClass, ordinal } from './common.js';
+import { $, esc, connect, Countdown, categoryClass, ordinal, roomFromUrl, hostStore, CLOSE, confirmModal } from './common.js';
 
-const sections = ['join', 'lobby', 'question', 'judging', 'reveal', 'final', 'fatal'];
+// Landing page (no ?room=): host a new game. Invite link (?room=<id>): join that game and play.
+const sections = ['landing', 'join', 'lobby', 'question', 'judging', 'reveal', 'final', 'fatal'];
 const countdown = new Countdown($('#q-timer'));
-const params = new URLSearchParams(location.search);
-let code = (params.get('g') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+const roomId = roomFromUrl();
+const STORE = `alt.player.${roomId}`; // { id, name } for this room, so a refresh rejoins automatically
 let conn = null;
-let me = null; // { id, name }
+let me = JSON.parse(localStorage.getItem(STORE) || 'null');
 let joined = false;
 let timerKey = '';
 let questionKey = '';
 
+const IN_GAME = ['lobby', 'question', 'judging', 'reveal', 'final'];
+let seen = new Set(); // lobby names already shown (only new ones animate in)
+
 function show(id) {
   for (const s of sections) $(`#${s}`).hidden = s !== id;
+  // Like houseflippah: big hero logo on the landing/join screens, compact header once you're in the game.
+  const inGame = IN_GAME.includes(id);
+  $('#app').classList.toggle('in-game', inGame);
+  $('#btn-leave').hidden = !inGame;
+  if (!inGame) $('#me').hidden = true;
 }
-const storeKey = () => `alt.player.${code}`;
 
 function fatal(title, msg) {
+  conn?.stop();
+  countdown.stop();
+  $('#conn').hidden = true; // the socket closing for good isn't a reconnect
   show('fatal');
   $('#fatal-title').textContent = title;
   $('#fatal-msg').textContent = msg;
 }
 
-// ---------- Join ----------
-
-async function boot() {
-  if (code) {
-    const saved = JSON.parse(localStorage.getItem(storeKey()) || 'null');
-    if (saved?.id) {
-      me = saved;
-      return connectToGame();
-    }
-    $('#code-field').hidden = true;
-  }
-  $('#code').value = code;
-  $('#name').value = localStorage.getItem('alt.name') || '';
-  show('join');
-  (code ? $('#name') : $('#code')).focus();
+function forget() {
+  localStorage.removeItem(STORE);
+  me = null;
 }
 
-$('#join').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  $('#join-error').textContent = '';
-  code = $('#code').value.toUpperCase().replace(/[^A-Z]/g, '');
-  const name = $('#name').value.trim();
-  if (code.length !== 4) return ($('#join-error').textContent = 'Enter the 4-letter game code from the big screen.');
-  if (!name) return ($('#join-error').textContent = 'Enter your name.');
-  const info = await fetch(`/api/games/${code}`).then((r) => r.json()).catch(() => null);
-  if (!info?.exists) return ($('#join-error').textContent = "Couldn't find that game. Check the code?");
-  if (info.phase === 'final') return ($('#join-error').textContent = 'That game is already over.');
-  if (info.players >= info.max) return ($('#join-error').textContent = 'Sorry, that game is full.');
-  localStorage.setItem('alt.name', name);
-  history.replaceState(null, '', `/play?g=${code}`);
-  me = { id: crypto.randomUUID(), name };
-  connectToGame();
-});
+const goHome = () => location.assign('/');
+$('#btn-home').onclick = goHome;
 
-function connectToGame() {
-  if (conn) return conn.send({ type: 'join', playerId: me.id, name: me.name }); // retry after e.g. "name taken"
-  conn = connect(`/ws/${code}?role=player`, {
-    onOpen: (send) => send({ type: 'join', playerId: me.id, name: me.name }),
+// ---------- Landing ----------
+
+async function showLanding() {
+  show('landing');
+  // Offer a way back if this browser is hosting a game that is still running.
+  const last = hostStore.last();
+  if (last) {
+    const info = await fetch(`/api/rooms/${last.roomId}`, { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
+    if (info?.exists && !info.closed) {
+      $('#btn-resume').hidden = false;
+      $('#btn-resume').onclick = () => location.assign(`/host?room=${last.roomId}`);
+    } else hostStore.forget(last.roomId);
+  }
+}
+
+$('#btn-host').onclick = async () => {
+  const btn = $('#btn-host');
+  btn.disabled = true;
+  $('#landing-error').textContent = '';
+  try {
+    const res = await fetch('/api/rooms', { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Could not create a game');
+    hostStore.save(data.roomId, data.hostToken);
+    location.assign(`/host?room=${data.roomId}`);
+  } catch (err) {
+    $('#landing-error').textContent = err.message;
+    btn.disabled = false;
+  }
+};
+
+// ---------- Join ----------
+
+function showJoin(error = '') {
+  joined = false;
+  show('join');
+  $('#name').value = $('#name').value || me?.name || localStorage.getItem('alt.name') || '';
+  $('#join-error').textContent = error;
+}
+
+async function enterRoom() {
+  const info = await fetch(`/api/rooms/${roomId}`, { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
+  if (!info) return fatal('Connection problem', 'Could not reach the game. Check your connection and try again.');
+  if (!info.exists) return fatal('Game not found', 'This invite link is not valid any more. Ask the host for a new one.');
+  if (info.closed) return fatal('Game over', 'The host ended this game.');
+
+  conn = connect(`/ws/${roomId}?role=player`, {
     onMessage,
     onStatus: (ok) => ($('#conn').hidden = ok),
-    onFatal: (c) => {
-      if (c === 4001) {
-        localStorage.removeItem(storeKey());
+    onFatal: (code) => {
+      if (code === CLOSE.kicked) {
+        forget();
         fatal('Removed from game', 'The host removed you from this game.');
+      } else if (code === CLOSE.ended) {
+        forget();
+        fatal('Game over', 'The host ended this game.');
+      } else if (code === CLOSE.notFound) {
+        forget();
+        fatal('Game not found', 'This game no longer exists.');
       } else fatal('Opened somewhere else', 'This game is open in another tab or on another device.');
     },
   });
 }
 
 function onMessage(msg) {
-  if (msg.type === 'joined') {
-    joined = true;
-    me = { id: msg.playerId, name: msg.name };
-    localStorage.setItem(storeKey(), JSON.stringify(me));
-    return;
+  switch (msg.type) {
+    case 'hello':
+      // Sent on every (re)connect. Rejoin automatically if this browser already joined this room.
+      if (me) return conn.send({ type: 'join', playerId: me.id, name: me.name });
+      if (msg.phase === 'final') return fatal('Game over', 'This game has already finished.');
+      return showJoin();
+
+    case 'joined':
+      joined = true;
+      me = { id: msg.playerId, name: msg.name };
+      localStorage.setItem(STORE, JSON.stringify(me));
+      return;
+
+    case 'error':
+      // Errors before joining (name taken, game full) send the player back to the form.
+      if (!joined) {
+        forget();
+        showJoin(msg.message);
+      } else $('#answer-error').textContent = msg.message;
+      return;
+
+    case 'state':
+      return render(msg);
   }
-  if (msg.type === 'error') {
-    // Errors before joining (name taken, game full) send the player back to the form.
-    if (!joined) {
-      localStorage.removeItem(storeKey());
-      show('join');
-      $('#code-field').hidden = true;
-      $('#name').value = me?.name || '';
-      $('#join-error').textContent = msg.message;
-    } else {
-      $('#answer-error').textContent = msg.message;
-    }
-    return;
-  }
-  if (msg.type === 'state') render(msg);
 }
+
+$('#join').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = $('#name').value.trim();
+  if (!name) return ($('#join-error').textContent = 'Enter your name.');
+  localStorage.setItem('alt.name', name);
+  me = { id: crypto.randomUUID(), name };
+  $('#join-error').textContent = '';
+  conn.send({ type: 'join', playerId: me.id, name });
+});
+
+$('#btn-leave').onclick = async () => {
+  const ok = await confirmModal({
+    title: 'Leave game?',
+    message: 'You can rejoin later from the invite link or by scanning the QR code again.',
+    confirmText: 'Leave game',
+    danger: true,
+  });
+  if (!ok) return;
+  conn?.send({ type: 'leave' });
+  forget();
+  setTimeout(goHome, 150); // let the leave message go out first
+};
 
 // ---------- Answer ----------
 
@@ -117,11 +178,19 @@ function render(st) {
     $('#me').hidden = false;
     $('#me-name').textContent = st.me.name;
     $('#me-score').textContent = st.me.score;
-    $('#me-rank').textContent = `${ordinal(st.me.rank)} of ${st.me.of}`;
+    $('#me-rank').textContent = st.phase === 'lobby' ? '' : `${ordinal(st.me.rank)} of ${st.me.of}`;
   }
   const q = st.question;
 
-  if (st.phase === 'lobby') return show('lobby');
+  if (st.phase === 'lobby') {
+    show('lobby');
+    $('#roster-count').textContent = `${st.lobby.length} / ${st.maxPlayers} players`;
+    $('#roster').innerHTML = st.lobby
+      .map((n) => `<div class="tile ${n === st.me?.name ? 'me' : ''} ${seen.has(n) ? '' : 'new'}">${esc(n)}</div>`)
+      .join('');
+    seen = new Set(st.lobby);
+    return;
+  }
 
   if (st.phase === 'question') {
     show('question');
@@ -164,7 +233,7 @@ function render(st) {
     $('#r-mark').className = `result-mark ${v === 'correct' ? 'result-good' : v === 'pending' ? 'result-wait' : 'result-bad'}`;
     $('#r-title').textContent = !a ? 'No answer' : v === 'correct' ? 'Correct!' : v === 'pending' ? 'The host is reviewing…' : 'Not quite';
     $('#r-pts').textContent = v === 'correct' ? `+${a.points}` : '';
-    $('#r-yours').innerHTML = a ? `You said: <b>${esc(a.text)}</b>` : '';
+    $('#r-yours').innerHTML = a ? `You said: <b>${esc(a.text)}</b>` : 'You didn\'t answer in time.';
     $('#r-answer').textContent = st.correctAnswer;
     return;
   }
@@ -181,4 +250,7 @@ function render(st) {
   }
 }
 
-boot();
+// ---------- Boot ----------
+
+if (roomId) enterRoom();
+else showLanding();

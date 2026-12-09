@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f172a">
   <title>ALT Trivia Game · Host</title>
   <link rel="icon" href="/logo.png">
   <link rel="stylesheet" href="/app.css">
@@ -11,45 +12,41 @@
   <div class="connection" id="conn" hidden>Reconnecting…</div>
 
   <div class="host-shell">
-    <header class="host-top">
-      <img class="logo" src="/logo.png" alt="Adirondack Land Trust">
-      <h1 class="title">ALT Trivia Game</h1>
-      <div class="meta" id="meta"></div>
+    <header class="host-header">
+      <img class="host-logo" src="/logo.png" alt="Adirondack Land Trust">
+      <span class="pill host-progress" id="meta" hidden></span>
     </header>
 
     <main class="host-main">
-      <!-- PIN -->
-      <form class="pin-card" id="pin-screen" hidden>
-        <h2>Host a game</h2>
-        <div>
-          <label for="pin">Host PIN</label>
-          <input id="pin" type="password" inputmode="numeric" autocomplete="off" required autofocus>
-        </div>
-        <button type="submit">Create game</button>
-        <p class="error" id="pin-error"></p>
-      </form>
+      <!-- Not available: no token for this room, room not found or ended -->
+      <section class="card center host-gone" id="gone" hidden>
+        <h2 id="gone-title"></h2>
+        <p class="muted" id="gone-msg"></p>
+        <button class="btn btn-primary btn-block" type="button" id="btn-home">Back to home</button>
+      </section>
 
       <!-- Lobby -->
-      <section class="lobby" id="lobby" hidden>
+      <section class="panel lobby" id="lobby" hidden>
         <div class="qr-card"><img id="qr" alt="QR code to join the game"></div>
         <div class="join-info">
-          <h2 class="big">Scan to play!</h2>
-          <div>
-            <div class="join-link" id="join-link"></div>
-            <div class="join-code">Game code <b id="join-code"></b></div>
+          <h2>Scan to join</h2>
+          <p class="lead">Point your phone camera at the code, enter your name, and you're in.</p>
+          <div class="join-row">
+            <span class="join-link" id="join-link"></span>
+            <button type="button" class="btn btn-secondary" id="btn-copy">Copy invite link</button>
           </div>
-          <h3 class="muted" id="player-count"></h3>
-          <div class="chips" id="lobby-players"></div>
+          <div class="lobby-head">
+            <h3>Lobby</h3>
+            <span class="muted" id="player-count"></span>
+          </div>
+          <div class="tiles" id="lobby-players"></div>
         </div>
       </section>
 
       <!-- Question / judging -->
-      <section class="q-stage" id="question" hidden>
-        <div>
-          <div class="q-head">
-            <span class="pill" id="q-cat"></span>
-            <span id="q-num"></span>
-          </div>
+      <section class="panel q-stage" id="question" hidden>
+        <div class="q-head">
+          <span class="pill" id="q-cat"></span>
         </div>
         <h2 class="q-prompt" id="q-prompt"></h2>
         <div>
@@ -61,20 +58,18 @@
             <div class="spinner"></div>
             <div>Judging answers…</div>
           </div>
-          <div class="q-status" id="q-status">
-            <span id="q-answered"></span>
-          </div>
+          <div class="q-status" id="q-status"><span id="q-answered"></span></div>
         </div>
       </section>
 
       <!-- Reveal -->
       <section class="reveal" id="reveal" hidden>
-        <div class="reveal-left">
+        <div class="panel reveal-left">
           <div class="reveal-q" id="r-q"></div>
           <h2 class="reveal-answer" id="r-answer"></h2>
           <div class="answers" id="r-answers"></div>
         </div>
-        <div class="reveal-right">
+        <div class="panel reveal-right">
           <h3>Leaderboard</h3>
           <ol class="board" id="r-board"></ol>
         </div>
@@ -82,21 +77,24 @@
 
       <!-- Final -->
       <section class="final" id="final" hidden>
-        <div>
-          <h2 style="font-size:6vh;margin-bottom:4vh;color:var(--gold)">Final results</h2>
+        <div class="panel final-left">
+          <h2>Final results</h2>
           <div class="podium" id="podium"></div>
         </div>
-        <ol class="board" id="f-board"></ol>
+        <div class="panel" style="display:grid;gap:1.5vh;align-content:start">
+          <h3>Leaderboard</h3>
+          <ol class="board" id="f-board"></ol>
+        </div>
       </section>
     </main>
 
     <footer class="host-controls" id="controls" hidden>
       <span class="hint" id="hint"></span>
       <span class="spacer"></span>
-      <button class="ghost" id="btn-new" type="button">New game</button>
-      <button class="secondary" id="btn-end" type="button">End question now</button>
-      <button id="btn-start" type="button">Start game</button>
-      <button id="btn-next" type="button">Next question</button>
+      <button class="btn btn-outline" id="btn-close" type="button">End game</button>
+      <button class="btn btn-secondary" id="btn-end" type="button">End question now</button>
+      <button class="btn btn-primary" id="btn-start" type="button">Start game</button>
+      <button class="btn btn-primary" id="btn-next" type="button">Next question</button>
     </footer>
   </div>
 

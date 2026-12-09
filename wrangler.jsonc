@@ -5,6 +5,10 @@
   "compatibility_date": "2026-12-01",
   "observability": { "enabled": true },
 
+  // Custom domain (Cloudflare manages DNS + certificate). workers.dev stays enabled as a fallback.
+  "routes": [{ "pattern": "alttrivia.org", "custom_domain": true }],
+  "workers_dev": true,
+
   // Static front end (host screen + player pages). The Worker only runs first for API + WebSocket routes.
   "assets": {
     "directory": "./public",
@@ -35,5 +39,4 @@
     "AI_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
     "QUESTION_SECONDS": "60"
   }
-  // Secret (not in this file): HOST_PIN — set with `wrangler secret put HOST_PIN`, and in .dev.vars for local dev.
 }
