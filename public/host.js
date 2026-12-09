@@ -117,6 +117,7 @@ function render(st) {
 
   $('#controls').hidden = false;
   $('#btn-start').hidden = st.phase !== 'lobby';
+  $('#invite').hidden = st.phase !== 'lobby';
   $('#btn-start').disabled = st.players.length === 0;
   $('#btn-end').hidden = st.phase !== 'question';
   $('#btn-next').hidden = st.phase !== 'reveal';
