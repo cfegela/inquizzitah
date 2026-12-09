@@ -129,6 +129,8 @@ textarea { min-height: 5.5em; resize: none; }
 .app.in-game .hero-wrap { max-width: 170px; }
 .app-title { font-size: 2rem; font-weight: 800; color: var(--gold); text-align: center; letter-spacing: 0.01em; }
 .app.in-game .app-title { display: none; } /* compact header once you're in the game */
+/* Landing/join title: play.js scales the font so the text spans exactly the logo's (and card's) width. */
+.hero-title { width: 100%; max-width: 500px; white-space: nowrap; line-height: 1.1; }
 .app.in-game .hero-logo { filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.3)); }
 
 .user-badge {

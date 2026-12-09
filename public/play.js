@@ -20,8 +20,29 @@ function show(id) {
   const inGame = IN_GAME.includes(id);
   $('#app').classList.toggle('in-game', inGame);
   $('#btn-leave').hidden = !inGame;
-  if (!inGame) $('#me').hidden = true;
+  if (!inGame) {
+    $('#me').hidden = true;
+    fitTitle();
+  }
 }
+
+/** Scale the "ALT Trivia Game" title so the text is exactly as wide as the logo above it. */
+function fitTitle() {
+  const title = $('#hero-title');
+  const target = $('.hero-logo').getBoundingClientRect().width;
+  if (!target || title.offsetParent === null) return; // hidden (in-game header) or not laid out yet
+  // Some fonts (e.g. Apple's system font) change their spacing with size, so measure and correct a few times.
+  let size = 100;
+  for (let i = 0; i < 3; i++) {
+    title.style.fontSize = `${size}px`;
+    const textWidth = title.firstElementChild.getBoundingClientRect().width;
+    size = Math.floor(((size * target) / textWidth) * 10) / 10;
+  }
+  title.style.fontSize = `${size}px`;
+}
+addEventListener('resize', fitTitle);
+document.fonts?.ready.then(fitTitle);
+$('.hero-logo').addEventListener('load', fitTitle);
 
 function fatal(title, msg) {
   conn?.stop();
