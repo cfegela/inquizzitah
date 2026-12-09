@@ -91,7 +91,7 @@ async function enterRoom() {
     onStatus: (ok) => ($('#conn').hidden = ok),
     onFatal: (code) => {
       if (code === CLOSE.kicked) {
-        forget();
+        // Keep the saved id: the server refuses it, so scanning the QR code again can't sneak back in.
         fatal('Removed from game', 'The host removed you from this game.');
       } else if (code === CLOSE.ended) {
         forget();
@@ -149,8 +149,8 @@ $('#btn-leave').onclick = async () => {
     danger: true,
   });
   if (!ok) return;
+  // Keep the saved player id: rejoining from the invite link resumes this player (and their score mid-game).
   conn?.send({ type: 'leave' });
-  forget();
   setTimeout(goHome, 150); // let the leave message go out first
 };
 
@@ -230,7 +230,6 @@ function render(st) {
     const a = st.myAnswer;
     const v = a?.verdict;
     $('#r-mark').textContent = !a ? '⏱️' : v === 'correct' ? '✅' : v === 'pending' ? '🤔' : '❌';
-    $('#r-mark').className = `result-mark ${v === 'correct' ? 'result-good' : v === 'pending' ? 'result-wait' : 'result-bad'}`;
     $('#r-title').textContent = !a ? 'No answer' : v === 'correct' ? 'Correct!' : v === 'pending' ? 'The host is reviewing…' : 'Not quite';
     $('#r-pts').textContent = v === 'correct' ? `+${a.points}` : '';
     $('#r-yours').innerHTML = a ? `You said: <b>${esc(a.text)}</b>` : 'You didn\'t answer in time.';

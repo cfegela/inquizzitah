@@ -51,10 +51,10 @@ export function ordinal(n) {
 }
 
 /**
- * WebSocket with automatic reconnect. `onOpen(send)` runs after every (re)connect so callers can re-identify.
- * Close codes 4000+ are final (replaced by another tab, removed by host) and stop reconnecting.
+ * WebSocket with automatic reconnect. The server greets every (re)connect, so callers re-identify from onMessage.
+ * Close codes 4000+ are final (other tab, removed, ended, not found) and stop reconnecting.
  */
-export function connect(path, { onOpen, onMessage, onStatus, onFatal }) {
+export function connect(path, { onMessage, onStatus, onFatal }) {
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   let ws;
   let delay = 500;
@@ -73,7 +73,6 @@ export function connect(path, { onOpen, onMessage, onStatus, onFatal }) {
     ws.onopen = () => {
       delay = 500;
       onStatus?.(true);
-      onOpen?.(send);
       clearInterval(pingTimer);
       pingTimer = setInterval(() => send({ type: 'ping' }), 25000);
     };

@@ -10,8 +10,8 @@ Multiplayer trivia for the Adirondack Land Trust holiday party. On the big scree
 - **Workers AI** (`src/judge.ts`): exact and near-exact matches against `accepted` are scored instantly. Everything else goes to the AI in one batched call per question. If the AI fails, answers are marked "needs ruling" and the host clicks to decide.
 
 ## Game rules
-- **Rooms:** anyone can host; each game is its own room, so games never block each other. The host token is saved in that browser, so the host screen survives a refresh, and the landing page offers **Return to the game you're hosting**.
-- **Ending:** the host can press **End game** at any time. Every phone and host screen in that room goes to a "Game over" card with a button back home. Players can **Leave game** from their phone. Rooms are wiped automatically 24 hours after their last activity.
+- **Rooms:** anyone can host; each game is its own room, so games never block each other. The host token is saved in that browser, so the host screen survives a refresh, and the landing page offers **Return to your game**.
+- **Ending:** the host can press **End game** at any time. Every phone and host screen in that room goes to a "Game over" card with a button back home. Players can **Leave game** from their phone and rejoin later from the invite link as the same player. A player the host removes can't rejoin from that phone. Rooms are wiped automatically 24 hours after their last activity.
 - A refresh on a phone rejoins automatically (the player id is saved per room).
 - Up to 40 players. Late joiners are allowed (they start at 0).
 - 60 seconds per question. The question always runs the full time, so answers are never revealed early; the host can press **End question now** to cut it short.

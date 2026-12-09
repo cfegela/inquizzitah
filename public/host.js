@@ -1,6 +1,6 @@
 import { $, esc, connect, Countdown, categoryClass, roomFromUrl, hostStore, CLOSE, confirmModal } from './common.js';
 
-// Big-screen view for one room: /host.html?room=<id>. The host token comes from the landing page that created it.
+// Big-screen view for one room: /host?room=<id>. The host token comes from the landing page that created it.
 const sections = ['gone', 'lobby', 'question', 'reveal', 'final'];
 const countdown = new Countdown($('#q-timer'));
 const roomId = roomFromUrl();
@@ -154,7 +154,7 @@ function render(st) {
       countdown.start(q.deadline, st.durationMs, offset);
     }
     if (judging) countdown.freeze();
-    $('#q-answered').textContent = `${st.answeredCount} of ${st.connectedCount} answered`;
+    $('#q-answered').textContent = `${st.answeredCount} of ${st.players.length} answered`;
     return;
   }
 
@@ -178,10 +178,10 @@ function render(st) {
     $('#btn-close').textContent = 'Close game';
     $('#btn-close').className = 'btn btn-primary';
     const top = st.leaderboard;
-    const step = (r, cls, n) =>
+    const step = (r, cls) =>
       r ? `<div class="step ${cls}"><div class="who">${esc(r.name)}</div><div class="pts">${r.score} pts</div><div class="block">${r.rank}</div></div>`
         : `<div class="step ${cls}"></div>`;
-    $('#podium').innerHTML = step(top[1], 'p2', 2) + step(top[0], 'p1', 1) + step(top[2], 'p3', 3);
+    $('#podium').innerHTML = step(top[1], 'p2') + step(top[0], 'p1') + step(top[2], 'p3');
     $('#f-board').innerHTML = boardRows(top);
   }
 }

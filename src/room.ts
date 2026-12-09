@@ -3,6 +3,8 @@ import { judgeAnswers, type JudgedBy, type Question, type Verdict } from './judg
 
 export const MAX_PLAYERS = 40;
 const GRACE_MS = 1500; // accept answers that arrive just after the deadline (network latency)
+/** If judging hasn't finished by then (e.g. the object restarted mid-judging), the alarm resumes it. */
+const JUDGING_RETRY_MS = 45_000;
 const LEADERBOARD_SIZE = 10;
 const BASE_POINTS = 100;
 const SPEED_BONUS = 50; // max extra points for answering instantly, scaled by time remaining
@@ -125,13 +127,7 @@ export class GameRoom extends DurableObject<Env> {
 
   async info() {
     const s = this.s;
-    return {
-      exists: !!s,
-      closed: s?.closed ?? false,
-      phase: s?.phase ?? null,
-      players: s ? Object.keys(s.players).length : 0,
-      max: MAX_PLAYERS,
-    };
+    return { exists: !!s, closed: s?.closed ?? false };
   }
 
   // ---------- WebSockets ----------
@@ -317,6 +313,7 @@ export class GameRoom extends DurableObject<Env> {
       if (Date.now() >= s.deadline) await this.endQuestion();
       return;
     }
+    if (s.phase === 'judging' && !s.closed) return this.judge(); // judging was interrupted; finish it
     // Room expired: wipe it.
     for (const ws of this.ctx.getWebSockets()) {
       try {
@@ -330,18 +327,25 @@ export class GameRoom extends DurableObject<Env> {
   private async endQuestion() {
     const s = this.s!;
     if (s.phase !== 'question') return;
-    const i = s.qIndex;
     s.phase = 'judging';
-    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.setAlarm(Date.now() + JUDGING_RETRY_MS);
     await this.save();
     this.broadcast();
+    await this.judge();
+  }
 
+  /** Judge the current question's answers and move to the reveal. Safe to re-run if it was interrupted. */
+  private async judge() {
+    const s = this.s!;
+    if (s.phase !== 'judging') return;
+    const i = s.qIndex;
     const qa = s.answers[i] ?? {};
     const results = await judgeAnswers(
       this.env,
       s.questions[i],
       Object.entries(qa).map(([key, a]) => ({ key, text: a.text })),
     );
+    if (s.phase !== 'judging' || s.qIndex !== i) return; // finished elsewhere (e.g. by the retry alarm)
     for (const [pid, j] of results) {
       const a = qa[pid];
       if (!a) continue; // player was removed while judging
@@ -430,7 +434,7 @@ export class GameRoom extends DurableObject<Env> {
     const s = this.s!;
     if (s.phase === 'lobby' || s.phase === 'final') return null;
     const q = s.questions[s.qIndex];
-    return { category: q.category, prompt: q.prompt, deadline: s.deadline, startedAt: s.startedAt };
+    return { category: q.category, prompt: q.prompt, deadline: s.deadline };
   }
 
   private hostView() {
@@ -441,9 +445,7 @@ export class GameRoom extends DurableObject<Env> {
     const showAnswers = s.phase === 'reveal';
     return {
       type: 'state',
-      role: 'host',
       serverNow: Date.now(),
-      roomId: s.code,
       phase: s.phase,
       qIndex: s.qIndex,
       total: s.questions.length,
@@ -451,9 +453,8 @@ export class GameRoom extends DurableObject<Env> {
       maxPlayers: MAX_PLAYERS,
       players: Object.values(s.players)
         .sort((a, b) => a.joinedAt - b.joinedAt)
-        .map((p) => ({ id: p.id, name: p.name, connected: connected.has(p.id), answered: !!qa[p.id] })),
-      connectedCount: connected.size,
-      answeredCount: Object.keys(qa).length,
+        .map((p) => ({ id: p.id, name: p.name, connected: connected.has(p.id) })),
+      answeredCount: Object.keys(qa).filter((pid) => s.players[pid]).length,
       question: this.questionView(),
       correctAnswer: showAnswers ? s.questions[s.qIndex].answer : null,
       answers: showAnswers
@@ -473,7 +474,6 @@ export class GameRoom extends DurableObject<Env> {
     const reveal = s.phase === 'reveal';
     return {
       type: 'state',
-      role: 'player',
       serverNow: Date.now(),
       phase: s.phase,
       qIndex: s.qIndex,
