@@ -166,7 +166,9 @@ textarea { min-height: 5.5em; resize: none; }
 .card-head { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; }
 .card-head h2 { font-size: 1.25rem; }
 
-.app-footer { text-align: center; color: var(--muted); font-size: 0.8rem; }
+.app-footer { text-align: center; color: var(--muted); font-size: 0.8rem; display: flex; flex-direction: column; align-items: center; gap: 0.75rem; }
+.copyright { text-align: center; color: var(--muted); font-size: 0.8rem; }
+.copyright a { color: inherit; text-decoration: underline; }
 
 @media (min-width: 640px) {
   .app { padding: 2rem 1rem; gap: 1.5rem; }
@@ -306,7 +308,8 @@ body.host { height: 100dvh; overflow: hidden; }
 .host-shell {
   height: 100dvh;
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto 1fr;
+  grid-auto-rows: auto; /* controls (when shown) + copyright */
   gap: 2.5vh;
   padding: 2.5vh 3vw;
 }
@@ -336,6 +339,7 @@ body.host { height: 100dvh; overflow: hidden; }
 }
 .host-controls .hint { color: var(--muted); font-size: 0.9rem; }
 .host-controls .spacer { flex: 1; }
+.host-copyright { margin-top: -1.5vh; }
 
 .host-gone { margin: auto; width: min(460px, 90vw); }
 
