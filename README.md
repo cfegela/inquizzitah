@@ -5,7 +5,7 @@
 Multiplayer trivia for the Adirondack Land Trust holiday party. On the big screen, open alttrivia.org and click **Host a new game**. That creates a room and opens the host screen (`/host?room=<id>`) with a QR code and invite link. Teams scan the QR code (or open the link), enter a team name, wait in the lobby, and type free-text answers, which Workers AI judges.
 
 - **Worker + static assets**: `public/` holds the team phone page (`index.html`) and the host screen (`host.html`).
-- **Durable Objects**: `GameRoom` (`src/room.ts`) is one room per game, keyed by its id. It holds live game state and the WebSockets, and runs the question timer (90 seconds, `QUESTION_SECONDS` in `wrangler.jsonc`) as an alarm; the server clock is authoritative. `HostRegistry` (`src/hosts.ts`) is one per host browser and remembers the game it's hosting.
+- **Durable Objects**: `GameRoom` (`src/room.ts`) is one room per game, keyed by its id. It holds live game state and the WebSockets, and runs the question timer (60 seconds, `QUESTION_SECONDS` in `wrangler.jsonc`) as an alarm; the server clock is authoritative. `HostRegistry` (`src/hosts.ts`) is one per host browser and remembers the game it's hosting.
 - **D1**: question bank, plus a log of games, answers and final results.
 - **Workers AI** (`src/judge.ts`): exact and near-exact matches against `accepted` are scored instantly. Everything else goes to the AI in one batched call per question. If the AI fails, answers are marked "needs ruling" and the host clicks to decide.
 
@@ -14,7 +14,7 @@ Multiplayer trivia for the Adirondack Land Trust holiday party. On the big scree
 - **Ending:** the host can press **End game** at any time. Mid-game it jumps straight to the final results on the big screen and every phone (answers to a question that hasn't been judged yet don't count); then **Close game** sends everyone to a "Game over" card with a button back home. In the lobby, **End game** just closes the room. Teams can **Leave game** from their phone and rejoin later from the invite link as the same team. A team the host removes can't rejoin from that phone. Rooms are wiped automatically 24 hours after their last activity.
 - A refresh on a phone rejoins automatically (the team id is saved per room).
 - Up to 10 teams (one phone per team), with team names up to 30 characters. Late joiners are allowed (they start at 0).
-- 90 seconds per question. The question always runs the full time, so answers are never revealed early; the host can press **End question now** to cut it short.
+- 60 seconds per question. The question always runs the full time, so answers are never revealed early; the host can press **End question now** to cut it short.
 - Correct answers score 100 points, plus up to 50 points for speed.
 - On the reveal screen the host can click any answer to flip its ruling. Scores update live.
 - A team whose answer was ruled incorrect can tap **Overrule judge** on its phone during the reveal. That counts the answer as correct and awards the points it would have earned (speed bonus included). Once per answer, and not against a ruling the host made; the host can still flip it back.

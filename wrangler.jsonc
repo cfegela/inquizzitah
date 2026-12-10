@@ -44,6 +44,6 @@
 
   "vars": {
     "AI_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-    "QUESTION_SECONDS": "90"
+    "QUESTION_SECONDS": "60"
   }
 }

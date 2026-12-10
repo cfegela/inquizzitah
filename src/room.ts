@@ -71,7 +71,7 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   private get durationMs() {
-    return (Number(this.env.QUESTION_SECONDS) || 90) * 1000;
+    return (Number(this.env.QUESTION_SECONDS) || 60) * 1000;
   }
 
   private async save() {

@@ -6,7 +6,7 @@ interface __BaseEnv_Env {
 	AI: Ai;
 	ASSETS: Fetcher;
 	AI_MODEL: "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
-	QUESTION_SECONDS: "90";
+	QUESTION_SECONDS: "60";
 	ROOMS: DurableObjectNamespace<import("./src/index").GameRoom>;
 	HOSTS: DurableObjectNamespace<import("./src/index").HostRegistry>;
 }
