@@ -18,7 +18,8 @@ Multiplayer trivia for the Adirondack Land Trust holiday party. On the big scree
 - Correct answers score 100 points, plus up to 50 points for speed.
 - On the reveal screen the host can click any answer to flip its ruling. Scores update live.
 - A team whose answer was ruled incorrect can tap **Overrule judge** on its phone during the reveal. That counts the answer as correct and awards the points it would have earned (speed bonus included). Once per answer, and not against a ruling the host made; the host can still flip it back.
-- Host keyboard: **Space / Enter / →** starts the game or goes to the next question.
+- Each question first appears on the big screen and every team's phone with the timer stopped; the host clicks **Start timer** when everyone has read it, and answering opens then.
+- Host keyboard: **Space / Enter / →** starts the game, starts the timer, or goes to the next question.
 - The big screen beeps once a second for the last 10 seconds of each question (browsers only play sound after a click or key press on the page, so the host's **Start game** click turns it on).
 
 ## Questions

@@ -45,6 +45,7 @@ host.onmessage = async (e) => {
   lastPhase = st.phase;
   lastQ = st.qIndex;
 
+  if (st.phase === 'preview') host.send(JSON.stringify({ type: 'timer' }));
   if (st.phase === 'judging') judgingStart = Date.now();
   if (st.phase === 'reveal') {
     const counts = st.answers.reduce((m, a) => ((m[`${a.verdict}/${a.by}`] = (m[`${a.verdict}/${a.by}`] || 0) + 1), m), {});

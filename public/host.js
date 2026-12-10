@@ -55,6 +55,7 @@ function start() {
 
 $('#btn-start').onclick = () => conn.send({ type: 'start' });
 $('#btn-next').onclick = () => conn.send({ type: 'next' });
+$('#btn-timer').onclick = () => conn.send({ type: 'timer' });
 $('#btn-end').onclick = () => conn.send({ type: 'end' });
 $('#btn-close').onclick = async () => {
   const phase = last?.phase;
@@ -87,6 +88,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') {
     e.preventDefault();
     if (last.phase === 'lobby' && last.players.length) conn.send({ type: 'start' });
+    else if (last.phase === 'preview') conn.send({ type: 'timer' });
     else if (last.phase === 'reveal') conn.send({ type: 'next' });
   }
 });
@@ -124,11 +126,13 @@ function render(st) {
   $('#controls').hidden = false;
   $('#btn-start').hidden = st.phase !== 'lobby';
   $('#btn-start').disabled = st.players.length === 0;
+  $('#btn-timer').hidden = st.phase !== 'preview';
   $('#btn-end').hidden = st.phase !== 'question';
   $('#btn-next').hidden = st.phase !== 'reveal';
   $('#btn-next').textContent = st.qIndex + 1 >= st.total ? 'Final results' : 'Next question';
   $('#hint').textContent =
     st.phase === 'lobby' ? 'Click a name to remove a team · Space to start'
+    : st.phase === 'preview' ? 'Space to start the timer'
     : st.phase === 'reveal' ? 'Click an answer to flip its ruling · Space for next'
     : '';
 
@@ -145,15 +149,22 @@ function render(st) {
     return;
   }
 
-  if (st.phase === 'question' || st.phase === 'judging') {
+  if (st.phase === 'preview' || st.phase === 'question' || st.phase === 'judging') {
     show('question');
     $('#q-cat').textContent = q.category;
     $('#q-cat').className = `pill ${categoryClass(q.category)}`;
     $('#q-prompt').textContent = q.prompt;
     const judging = st.phase === 'judging';
+    const preview = st.phase === 'preview';
     $('#judging').hidden = !judging;
     $('#q-timer').hidden = judging;
-    $('#q-status').hidden = judging;
+    $('#q-status').hidden = judging || preview;
+    $('#q-ready').hidden = !preview;
+    if (preview) {
+      timerKey = '';
+      countdown.reset(st.durationMs);
+      return;
+    }
     const key = `${st.qIndex}:${q.deadline}`;
     if (!judging && key !== timerKey) {
       timerKey = key;

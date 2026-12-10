@@ -251,7 +251,7 @@ function render(st) {
     return;
   }
 
-  if (st.phase === 'question') {
+  if (st.phase === 'preview' || st.phase === 'question') {
     show('question');
     const qk = String(st.qIndex);
     if (qk !== questionKey) {
@@ -262,6 +262,15 @@ function render(st) {
       $('#q-cat').className = `pill ${categoryClass(q.category)}`;
       $('#q-num').textContent = `${st.qIndex + 1} / ${st.total}`;
       $('#q-prompt').textContent = q.prompt;
+    }
+    const preview = st.phase === 'preview';
+    $('#q-wait').hidden = !preview;
+    if (preview) {
+      timerKey = '';
+      countdown.reset(st.durationMs);
+      $('#answer-form').hidden = true;
+      $('#answered').hidden = true;
+      return;
     }
     const tk = `${st.qIndex}:${q.deadline}`;
     if (tk !== timerKey) {

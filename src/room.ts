@@ -10,7 +10,8 @@ const LEADERBOARD_SIZE = 10;
 const BASE_POINTS = 100;
 const SPEED_BONUS = 50; // max extra points for answering instantly, scaled by time remaining
 
-type Phase = 'lobby' | 'question' | 'judging' | 'reveal' | 'final';
+/** 'preview' shows the question to everyone before the host starts the timer; answers open in 'question'. */
+type Phase = 'lobby' | 'preview' | 'question' | 'judging' | 'reveal' | 'final';
 
 interface Player {
   id: string;
@@ -243,6 +244,7 @@ export class GameRoom extends DurableObject<Env> {
     if (msg.type === 'answer') {
       const pid = att.playerId;
       if (!pid || !s.players[pid]) return;
+      if (s.phase === 'preview') return this.error(ws, "The timer hasn't started yet.");
       if (s.phase !== 'question' || Date.now() > s.deadline + GRACE_MS) return this.error(ws, "Time's up!");
       const qa = (s.answers[s.qIndex] ??= {});
       if (qa[pid]) return; // answers lock on submit
@@ -271,6 +273,9 @@ export class GameRoom extends DurableObject<Env> {
           else await this.finish();
         }
         break;
+      case 'timer':
+        if (s.phase === 'preview') await this.startTimer();
+        break;
       case 'end':
         if (s.phase === 'question') await this.endQuestion();
         break;
@@ -290,7 +295,7 @@ export class GameRoom extends DurableObject<Env> {
       case 'finish':
         // "End game" mid-game: skip to the final results. Answers to a question that hasn't been judged yet
         // don't count (they have no points). Any pending question/judging alarm is replaced by the expiry alarm.
-        if (s.phase === 'question' || s.phase === 'judging' || s.phase === 'reveal') await this.finish();
+        if (s.phase === 'preview' || s.phase === 'question' || s.phase === 'judging' || s.phase === 'reveal') await this.finish();
         break;
       case 'close':
         await this.close();
@@ -314,14 +319,25 @@ export class GameRoom extends DurableObject<Env> {
 
   // ---------- Game flow ----------
 
+  /** Show question i to everyone. The timer (and answering) waits for the host's "Start timer". */
   private async startQuestion(i: number) {
+    const s = this.s!;
+    s.phase = 'preview';
+    s.qIndex = i;
+    s.startedAt = 0;
+    s.deadline = 0;
+    s.answers[i] = {};
+    await this.save();
+    await this.scheduleExpiry();
+    this.broadcast();
+  }
+
+  private async startTimer() {
     const s = this.s!;
     const now = Date.now();
     s.phase = 'question';
-    s.qIndex = i;
     s.startedAt = now;
     s.deadline = now + this.durationMs;
-    s.answers[i] = {};
     await this.save();
     await this.ctx.storage.setAlarm(s.deadline + GRACE_MS);
     this.broadcast();

@@ -146,6 +146,15 @@ export class Countdown {
     tick();
   }
 
+  /** Show a full, stopped timer (the question is up but the host hasn't started the clock). */
+  reset(durationMs) {
+    this.stop();
+    this.num.textContent = Math.ceil(durationMs / 1000);
+    this.num.classList.remove('urgent');
+    this.fill.style.width = '100%';
+    this.fill.style.background = 'hsl(120 78% 44%)';
+  }
+
   freeze() {
     cancelAnimationFrame(this.raf);
     this.num.classList.remove('urgent');
