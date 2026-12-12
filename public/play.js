@@ -70,11 +70,13 @@ async function showLanding() {
   // Offer a way back if this browser is hosting a game that is still running.
   const last = hostStore.last();
   if (last) {
-    const info = await fetch(`/api/rooms/${last.roomId}`, { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
-    if (info?.exists && !info.closed) {
+    const info = await fetch(`/api/rooms/${last.roomId}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    // Only drop the saved game when the server says it is gone. A failed request (bad wifi) must not lose the host's way back.
+    if (info && (!info.exists || info.closed)) hostStore.forget(last.roomId);
+    else {
       $('#btn-resume').hidden = false;
       $('#btn-resume').onclick = () => location.assign(`/host?room=${last.roomId}`);
-    } else hostStore.forget(last.roomId);
+    }
   }
 }
 
