@@ -306,7 +306,7 @@ function render(st) {
     $('#btn-overrule').hidden = overrulePoints === undefined;
     $('#btn-overrule').disabled = false;
     $('#btn-overrule').textContent = `Overrule judge (+${overrulePoints ?? 0})`;
-    $('#r-pts').textContent = v === 'correct' ? `+${a.points}` : '';
+    $('#r-pts').textContent = v === 'correct' ? `${ordinal(a.place)} place · +${a.points}` : '';
     $('#r-yours').innerHTML = a ? `You said: <b>${esc(a.text)}</b>` : 'You didn\'t answer in time.';
     $('#r-answer').textContent = st.correctAnswer;
     return;

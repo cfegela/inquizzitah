@@ -1,145 +1,339 @@
 [
   {
-    "category": "History",
-    "prompt": "Name the three villages that make up the Adirondacks' \"Tri-Lakes\" region.",
-    "answer": "Lake Placid, Saranac Lake and Tupper Lake",
-    "accepted": ["Lake Placid Saranac Lake Tupper Lake", "Placid Saranac Tupper"],
-    "notes": "All three must be named, in any order. 'Placid, Saranac, Tupper' is fine. Naming only two is incorrect."
+    "category": "General Topics",
+    "prompt": "What did the editors of the Cambridge Dictionary select as word of the year for 2026?",
+    "answer": "Human",
+    "accepted": [
+      "human"
+    ],
+    "notes": "'Human' is the answer."
   },
   {
-    "category": "Geology",
-    "prompt": "The Adirondacks are not part of the Appalachians. Geologically, the region is a large, roughly circular uplift of what shape?",
-    "answer": "A dome",
-    "accepted": ["dome", "Adirondack dome", "a dome"],
-    "notes": "Accept any answer that says dome, such as 'domed uplift' or 'uplifted dome'. 'Mountain range' or 'plateau' alone is incorrect."
+    "category": "General Topics",
+    "prompt": "What was the first vegetable ever to be grown in space?",
+    "answer": "The potato",
+    "accepted": [
+      "potato",
+      "potatoes",
+      "a potato"
+    ],
+    "notes": "'Potato' is enough."
   },
   {
-    "category": "Flora & Fauna",
-    "prompt": "What black-and-white diving bird, known for its eerie, wailing call, is the unofficial symbol of Adirondack lakes?",
-    "answer": "Common loon",
-    "accepted": ["loon", "common loon", "loons"],
-    "notes": "'Loon' is enough. 'Great northern diver' (the British name) is also correct."
+    "category": "General Topics",
+    "prompt": "The unicorn is the national animal of which country?",
+    "answer": "Scotland",
+    "accepted": [
+      "scotland"
+    ],
+    "notes": "Scotland. 'United Kingdom' or 'Britain' alone is incorrect."
   },
   {
-    "category": "History",
-    "prompt": "Lake Placid hosted the Winter Olympics twice. Name both years.",
-    "answer": "1932 and 1980",
-    "accepted": ["1932 1980", "1932 and 1980", "1980 and 1932", "1980 1932", "32 and 80"],
-    "notes": "Both years are required, in any order. '32 and '80 is fine."
+    "category": "General Topics",
+    "prompt": "What country uses approximately four billion miles of toilet paper each year?",
+    "answer": "China",
+    "accepted": [
+      "china",
+      "peoples republic of china",
+      "prc"
+    ],
+    "notes": "China."
   },
   {
-    "category": "Geology",
-    "prompt": "Lake Tear of the Clouds, the highest source of the Hudson River, sits on the slopes of New York's tallest peak. Name the peak.",
-    "answer": "Mount Marcy",
-    "accepted": ["Marcy", "Mt Marcy", "Mt. Marcy", "Mount Marcy", "Tahawus"],
-    "notes": "Its traditional name, Tahawus, is also correct."
+    "category": "General Topics",
+    "prompt": "Weighing around eight pounds, this is the human body's largest organ?",
+    "answer": "The skin",
+    "accepted": [
+      "skin",
+      "the skin",
+      "your skin"
+    ],
+    "notes": "'Skin' is enough. 'Integumentary system' is also correct."
   },
   {
-    "category": "Flora & Fauna",
-    "prompt": "Each spring, some High Peaks rock-climbing routes close to protect the cliff-nesting of which fast-diving bird of prey?",
-    "answer": "Peregrine falcon",
-    "accepted": ["peregrine", "peregrine falcon", "peregrine falcons", "peregrines"],
-    "notes": "'Falcon' alone is too vague, so mark it incorrect. 'Peregrine' alone is fine."
+    "category": "General Topics",
+    "prompt": "Which three zodiac signs are water signs?",
+    "answer": "Cancer, Pisces and Scorpio",
+    "accepted": [
+      "Cancer Pisces Scorpio",
+      "Cancer Scorpio Pisces",
+      "Pisces Cancer Scorpio",
+      "Pisces Scorpio Cancer",
+      "Scorpio Cancer Pisces",
+      "Scorpio Pisces Cancer"
+    ],
+    "notes": "All three must be named, in any order. Naming only two, or including a sign from another element, is incorrect."
   },
   {
-    "category": "History",
-    "prompt": "In the 1880s, Dr. Edward Livingston Trudeau made Saranac Lake world-famous as a place to \"take the cure\" for which disease?",
-    "answer": "Tuberculosis",
-    "accepted": ["tuberculosis", "TB", "consumption"],
-    "notes": "'Consumption', the old name for TB, is correct."
+    "category": "General Topics",
+    "prompt": "The “Hollywood” sign originally spelled out what word?",
+    "answer": "Hollywoodland",
+    "accepted": [
+      "hollywoodland",
+      "hollywood land"
+    ],
+    "notes": "'Hollywoodland' (or 'Hollywood Land')."
   },
   {
-    "category": "Geology",
-    "prompt": "The High Peaks are carved mostly from a rare, light-colored igneous rock made largely of plagioclase feldspar. What is that rock called?",
-    "answer": "Anorthosite",
-    "accepted": ["anorthosite"],
-    "notes": "Accept close misspellings such as 'anorthasite' or 'anorthocite'. Granite, gneiss and other rock types are incorrect."
+    "category": "General Topics",
+    "prompt": "Who was the first author to use a “typemachine” or typewriter in writing a manuscript?",
+    "answer": "Mark Twain",
+    "accepted": [
+      "mark twain",
+      "twain",
+      "samuel clemens",
+      "samuel langhorne clemens"
+    ],
+    "notes": "Mark Twain. Samuel Clemens is his real name and is also correct."
   },
   {
-    "category": "Flora & Fauna",
-    "prompt": "The Adirondack Land Trust's VIC Forestlands near Paul Smiths hold 15 waters, including Long and Black ponds, with heritage strains of which native fish?",
-    "answer": "Brook trout",
-    "accepted": ["brook trout", "brookie", "brookies", "speckled trout", "eastern brook trout"],
-    "notes": "'Trout' alone is too vague, so mark it incorrect. 'Brookies' and 'speckled trout' are fine.",
-    "source": "https://adirondacklandtrust.org/protecting-2800-acres/"
+    "category": "General Topics",
+    "prompt": "What president was a licensed bartender?",
+    "answer": "Abraham Lincoln",
+    "accepted": [
+      "abraham lincoln",
+      "lincoln",
+      "abe lincoln"
+    ],
+    "notes": "Abraham Lincoln. 'Lincoln' alone is fine."
   },
   {
-    "category": "History",
-    "prompt": "Which famous abolitionist is buried at his farm in North Elba, just outside Lake Placid?",
-    "answer": "John Brown",
-    "accepted": ["John Brown", "Brown"],
-    "notes": "'John Brown' is expected. A bare 'Brown' is acceptable."
+    "category": "General Topics",
+    "prompt": "What term describes the process in which a third party holds all money and documents relating to a transaction until all terms and conditions have been satisfied?",
+    "answer": "Escrow",
+    "accepted": [
+      "escrow",
+      "an escrow"
+    ],
+    "notes": "'Escrow' only."
   },
   {
-    "category": "Flora & Fauna",
-    "prompt": "What fragrant Adirondack evergreen is famous for filling souvenir \"pillows\" and is a favorite Christmas tree?",
-    "answer": "Balsam fir",
-    "accepted": ["balsam", "balsam fir", "fir"],
-    "notes": "'Balsam' is enough. Pine, spruce and hemlock are incorrect."
+    "category": "Science, Math & Technology",
+    "prompt": "Which math theorem states that in a right triangle, A² + B² = C²?",
+    "answer": "Pythagorean Theorem",
+    "accepted": [
+      "pythagorean theorem",
+      "pythagoras theorem",
+      "pythagorean",
+      "pythagoras",
+      "theorem of pythagoras"
+    ],
+    "notes": "Accept Pythagorean theorem or just Pythagoras."
   },
   {
-    "category": "Geology",
-    "prompt": "The Trap Dike, a famous scramble up a slide above Avalanche Lake, is a gully eroded into which High Peak?",
-    "answer": "Mount Colden",
-    "accepted": ["Colden", "Mt Colden", "Mt. Colden", "Mount Colden"],
-    "notes": ""
+    "category": "Science, Math & Technology",
+    "prompt": "Microscopic phytoplankton produce something we all need. What is it?",
+    "answer": "Oxygen",
+    "accepted": [
+      "oxygen",
+      "o2"
+    ],
+    "notes": "Oxygen."
   },
   {
-    "category": "History",
-    "prompt": "In September 1901, which vice president was descending Mount Marcy when he got word that President McKinley was dying?",
-    "answer": "Theodore Roosevelt",
-    "accepted": ["Teddy Roosevelt", "Theodore Roosevelt", "Roosevelt", "TR", "Teddy"],
-    "notes": "Any clear reference to Theodore/Teddy Roosevelt is correct. FDR or Franklin Roosevelt is incorrect."
+    "category": "Science, Math & Technology",
+    "prompt": "What was the first animal to ever be cloned?",
+    "answer": "A sheep",
+    "accepted": [
+      "sheep",
+      "a sheep",
+      "dolly",
+      "dolly the sheep"
+    ],
+    "notes": "Sheep (Dolly). Note: Dolly was the first mammal cloned from an adult cell; the answer on the card is sheep."
   },
   {
-    "category": "Flora & Fauna",
-    "prompt": "The Land Trust's High Meadow Preserve in Lake Placid is managed for grassland birds. Name one of the three it highlights.",
-    "answer": "Northern harrier, bobolink or Savannah sparrow",
-    "accepted": ["bobolink", "northern harrier", "harrier", "savannah sparrow", "bobolinks"],
-    "notes": "Any one of these is correct: northern harrier (also called marsh hawk), bobolink, Savannah sparrow. Other birds are incorrect, and so is a bare 'sparrow'.",
-    "source": "https://adirondacklandtrust.org/high-meadow/"
+    "category": "Science, Math & Technology",
+    "prompt": "What is the only food that can never go bad?",
+    "answer": "Honey",
+    "accepted": [
+      "honey"
+    ],
+    "notes": "Honey."
   },
   {
-    "category": "Geology",
-    "prompt": "Huge boulders sitting alone in the woods and on summits were carried there by glaciers and dropped as the ice melted. What are these boulders called?",
-    "answer": "Glacial erratics",
-    "accepted": ["erratics", "erratic", "glacial erratics", "glacial erratic"],
-    "notes": "'Erratic' or 'erratics' alone is correct."
+    "category": "Science, Math & Technology",
+    "prompt": "GPUs are one type of technology developed by Nvidia. What does GPU stand for?",
+    "answer": "Graphics Processing Units",
+    "accepted": [
+      "graphics processing unit",
+      "graphics processing units",
+      "graphical processing unit",
+      "graphical processing units"
+    ],
+    "notes": "Graphics Processing Unit; singular or plural, 'graphical' is fine."
   },
   {
-    "category": "History",
-    "prompt": "New York's \"forever wild\" clause, which protects the state Forest Preserve, was added to the state constitution in what year?",
-    "answer": "1894",
-    "accepted": ["1894"],
-    "notes": "1894 is when voters adopted the clause. 1895, when it took effect, is also correct. Any other year is incorrect."
+    "category": "Science, Math & Technology",
+    "prompt": "True or false: In GIS, a vector data model represents continuous surfaces (like elevation or satellite imagery) using a grid of cells or pixels.",
+    "answer": "False",
+    "accepted": [
+      "false",
+      "f",
+      "no"
+    ],
+    "notes": "Answer is False (that describes the raster model, not vector). Accept 'false', 'F' or 'no'. 'True' is incorrect."
   },
   {
-    "category": "Flora & Fauna",
-    "prompt": "Which tiny biting insect is the notorious pest of the Adirondack woods in May and June?",
-    "answer": "Black fly",
-    "accepted": ["black fly", "black flies", "blackfly", "blackflies"],
-    "notes": "Mosquito, deer fly and no-see-um are incorrect."
+    "category": "Science, Math & Technology",
+    "prompt": "The “dandy horse,” invented in the early 1800s, is considered a precursor to what mode of transportation?",
+    "answer": "A bicycle",
+    "accepted": [
+      "bicycle",
+      "a bicycle",
+      "bike",
+      "a bike"
+    ],
+    "notes": "Bicycle or bike."
   },
   {
-    "category": "Geology",
-    "prompt": "The anorthosite of the High Peaks often holds an iridescent mineral that flashes blue when it catches the light. What is that mineral?",
-    "answer": "Labradorite",
-    "accepted": ["labradorite"],
-    "notes": "Accept close misspellings such as 'labradorrite'. Moonstone, opal and garnet are incorrect."
+    "category": "ALT & the Adirondacks",
+    "prompt": "In how many counties has ALT completed land protection projects to date?",
+    "answer": "10",
+    "accepted": [
+      "10",
+      "ten"
+    ],
+    "notes": "The number 10, as a numeral or the word 'ten'."
   },
   {
-    "category": "Flora & Fauna",
-    "prompt": "Above treeline on the High Peaks, hikers are asked to stay on bare rock to protect fragile plants. What is this rare summit plant community called?",
-    "answer": "Alpine zone (alpine tundra)",
-    "accepted": ["alpine", "alpine zone", "alpine tundra", "alpine meadow", "alpine summit", "tundra", "arctic alpine"],
-    "notes": "Any answer saying 'alpine' or 'tundra' is correct. 'Krummholz' (stunted trees just below the alpine zone) is close enough to accept. 'Moss' or 'lichen' alone is incorrect."
+    "category": "ALT & the Adirondacks",
+    "prompt": "According to historical records, rattlesnakes at Split Rock Mountain in the Champlain Valley were referred to by Native Americans as?",
+    "answer": "The old bright inhabitants",
+    "accepted": [
+      "old bright inhabitants",
+      "the old bright inhabitants",
+      "the old bright inhabitant",
+      "old bright inhabitant"
+    ],
+    "notes": "Needs 'old bright inhabitants'. Close paraphrases that keep all three ideas (old, bright, inhabitants) are fine."
   },
   {
-    "category": "History",
-    "prompt": "A 1927 deed on the land now protected as the Land Trust's High Meadow Preserve banned it from ever being used as a gas station or as what kind of building?",
-    "answer": "A dance pavilion",
-    "accepted": ["dance pavilion", "a dance pavilion", "dance hall", "pavilion"],
-    "notes": "Accept anything clearly meaning a dance pavilion or dance hall.",
-    "source": "https://adirondacklandtrust.org/high-meadow/"
+    "category": "ALT & the Adirondacks",
+    "prompt": "What is the name of the farm that was protected through ALT's first farmland conservation easement?",
+    "answer": "Irwin Farm",
+    "accepted": [
+      "irwin farm",
+      "irwin",
+      "the irwin farm"
+    ],
+    "notes": "Irwin Farm; 'Irwin' alone is fine."
+  },
+  {
+    "category": "ALT & the Adirondacks",
+    "prompt": "What was the shortest hold time related to an ALT-DEC co-op project?",
+    "answer": "~5 months",
+    "accepted": [
+      "5 months",
+      "five months",
+      "about 5 months",
+      "approximately 5 months",
+      "about five months",
+      "approximately five months",
+      "5 mo"
+    ],
+    "notes": "About five months. Accept 5 months, ~5 months, 'about five months', or roughly 150 days. Other durations are incorrect."
+  },
+  {
+    "category": "ALT & the Adirondacks",
+    "prompt": "In the 1800s, bloom iron from Merriam's Forge in Westport was sent to Troy, NY, to be fabricated into what?",
+    "answer": "Horseshoes",
+    "accepted": [
+      "horseshoes",
+      "horseshoe",
+      "horse shoes",
+      "horse shoe"
+    ],
+    "notes": "Horseshoes."
+  },
+  {
+    "category": "ALT & the Adirondacks",
+    "prompt": "True or false: It is fine for a donor to make a campaign pledge via a Donor Advised Fund.",
+    "answer": "False",
+    "accepted": [
+      "false",
+      "f",
+      "no"
+    ],
+    "notes": "Answer is False. Accept 'false', 'F' or 'no'. 'True' is incorrect."
+  },
+  {
+    "category": "ALT & the Adirondacks",
+    "prompt": "Which diving duck that can be found in the Adirondacks gets its nickname \"whistler\" from the loud, musical sound its wings make in flight?",
+    "answer": "Common Goldeneye",
+    "accepted": [
+      "common goldeneye",
+      "goldeneye",
+      "golden eye",
+      "common golden eye"
+    ],
+    "notes": "Common Goldeneye; 'goldeneye' alone is fine."
+  },
+  {
+    "category": "Music & Movies",
+    "prompt": "What famous producer convinced Johnny Cash to cover the song, “Hurt,” written by Trent Reznor of Nine Inch Nails?",
+    "answer": "Rick Rubin",
+    "accepted": [
+      "rick rubin",
+      "rubin"
+    ],
+    "notes": "Rick Rubin."
+  },
+  {
+    "category": "Music & Movies",
+    "prompt": "Which astronomer is called out in “Bohemian Rhapsody”?",
+    "answer": "Galileo",
+    "accepted": [
+      "galileo",
+      "galileo galilei"
+    ],
+    "notes": "Galileo."
+  },
+  {
+    "category": "Music & Movies",
+    "prompt": "The line, “Your mother was a hamster and your father smelt of elderberries” is from what 1975 movie?",
+    "answer": "“Monty Python and the Holy Grail”",
+    "accepted": [
+      "monty python and the holy grail",
+      "monty python holy grail",
+      "the holy grail",
+      "holy grail"
+    ],
+    "notes": "Monty Python and the Holy Grail; 'Holy Grail' alone is fine."
+  },
+  {
+    "category": "Music & Movies",
+    "prompt": "Whitney Houston went to the top of the music charts in 1992 with which Dolly Parton song?",
+    "answer": "“I Will Always Love You”",
+    "accepted": [
+      "i will always love you",
+      "will always love you"
+    ],
+    "notes": "I Will Always Love You."
+  },
+  {
+    "category": "Music & Movies",
+    "prompt": "Michael Jackson teamed up with what notable guitar player for the 1982 song “Beat It?”",
+    "answer": "Eddie Van Halen",
+    "accepted": [
+      "eddie van halen",
+      "van halen",
+      "eddie vanhalen"
+    ],
+    "notes": "Eddie Van Halen; 'Van Halen' alone is fine."
+  },
+  {
+    "category": "Music & Movies",
+    "prompt": "Mike Carr is known to quote Blake Shelton's song, “I'll Name the Dogs.” In the song, what does the other partner get to name?",
+    "answer": "The babies",
+    "accepted": [
+      "babies",
+      "the babies",
+      "the kids",
+      "kids",
+      "children",
+      "the children"
+    ],
+    "notes": "The babies. Accept kids or children."
   }
 ]

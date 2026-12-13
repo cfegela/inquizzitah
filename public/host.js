@@ -1,4 +1,4 @@
-import { $, esc, connect, Countdown, categoryClass, roomFromUrl, hostStore, CLOSE, confirmModal, unlockAudio, beep } from './common.js';
+import { $, esc, connect, Countdown, categoryClass, ordinal, roomFromUrl, hostStore, CLOSE, confirmModal, unlockAudio, beep } from './common.js';
 
 // Big-screen view for one room: /host?room=<id>. The host token comes from the landing page that created it.
 const sections = ['gone', 'lobby', 'question', 'reveal', 'final'];
@@ -204,7 +204,7 @@ function render(st) {
 }
 
 function answerCard(a) {
-  const label = a.verdict === 'correct' ? `✓ +${a.points}` : a.verdict === 'pending' ? '? needs ruling' : '✗';
+  const label = a.verdict === 'correct' ? `✓ ${ordinal(a.place)} · +${a.points}` : a.verdict === 'pending' ? '? needs ruling' : '✗';
   const by = a.by === 'host' ? 'host' : a.by === 'team' ? 'overruled by team' : a.by === 'ai' ? 'AI' : a.by === 'match' ? 'exact' : '';
   return `<button type="button" class="ans ${a.verdict}" data-id="${esc(a.playerId)}" data-verdict="${esc(a.verdict)}">
     <span class="who"><span>${esc(a.name)}</span><span class="tag">${label}${by ? ` · ${by}` : ''}</span></span>

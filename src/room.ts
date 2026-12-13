@@ -7,8 +7,6 @@ const GRACE_MS = 1500; // accept answers that arrive just after the deadline (ne
 /** If judging hasn't finished by then (e.g. the object restarted mid-judging), the alarm resumes it. */
 const JUDGING_RETRY_MS = 45_000;
 const LEADERBOARD_SIZE = 10;
-const BASE_POINTS = 100;
-const SPEED_BONUS = 50; // max extra points for answering instantly, scaled by time remaining
 
 /** 'preview' shows the question to everyone before the host starts the timer; answers open in 'question'. */
 type Phase = 'lobby' | 'preview' | 'question' | 'judging' | 'reveal' | 'final';
@@ -37,6 +35,8 @@ interface State {
   qIndex: number;
   startedAt: number;
   deadline: number;
+  /** Teams in the game when the host pressed Start. The fastest correct answer on a question scores this many points. */
+  teamCount?: number;
   players: Record<string, Player>;
   kicked: string[];
   answers: Record<number, Record<string, Answer>>;
@@ -100,7 +100,7 @@ export class GameRoom extends DurableObject<Env> {
       createdAt: now,
       closed: false,
       phase: 'lobby',
-      questions: results.map((r) => ({ ...r, accepted: safeJsonArray(r.accepted) })),
+      questions: shuffle(results.map((r) => ({ ...r, accepted: safeJsonArray(r.accepted) }))), // random order per game
       qIndex: -1,
       startedAt: 0,
       deadline: 0,
@@ -227,17 +227,17 @@ export class GameRoom extends DurableObject<Env> {
     }
 
     if (msg.type === 'overrule') {
-      // A team overrules an "incorrect" ruling on its own answer during the reveal and gets the points it would
-      // have earned (speed bonus included). Once per answer, and never against a ruling the host made.
+      // A team overrules an "incorrect" ruling on its own answer during the reveal and takes the place its
+      // submit time earns among the correct answers. Once per answer, and never against a ruling the host made.
       const pid = att.playerId;
       const a = pid && s.players[pid] && s.phase === 'reveal' ? s.answers[s.qIndex]?.[pid] : undefined;
       if (!a || !this.canOverrule(a)) return;
       a.verdict = 'correct';
       a.by = 'team';
-      a.points = this.pointsFor(a);
+      this.applyPoints(s.qIndex);
       await this.save();
       this.broadcast();
-      await this.logAnswers(s.qIndex, [pid!]);
+      await this.logAnswers(s.qIndex);
       return;
     }
 
@@ -263,6 +263,7 @@ export class GameRoom extends DurableObject<Env> {
     switch (msg.type) {
       case 'start':
         if (s.phase === 'lobby') {
+          s.teamCount = Object.keys(s.players).length;
           await this.env.DB.prepare('UPDATE games SET started_at = ? WHERE code = ?').bind(Date.now(), s.code).run().catch(logErr);
           await this.startQuestion(0);
         }
@@ -286,10 +287,10 @@ export class GameRoom extends DurableObject<Env> {
         if (!a || (v !== 'correct' && v !== 'incorrect')) break;
         a.verdict = v;
         a.by = 'host';
-        a.points = this.pointsFor(a);
+        this.applyPoints(s.qIndex);
         await this.save();
         this.broadcast();
-        await this.logAnswers(s.qIndex, [String(msg.playerId)]);
+        await this.logAnswers(s.qIndex);
         break;
       }
       case 'finish':
@@ -306,12 +307,14 @@ export class GameRoom extends DurableObject<Env> {
         delete s.players[pid];
         s.kicked.push(pid);
         for (const qa of Object.values(s.answers)) delete qa[pid];
+        if (s.phase === 'reveal') this.applyPoints(s.qIndex); // places shift up behind the removed team
         await this.save();
         for (const ws of this.ctx.getWebSockets('player')) {
           const a = ws.deserializeAttachment() as Attachment;
           if (a.role === 'player' && a.playerId === pid) ws.close(CLOSE.kicked, 'Removed by host');
         }
         this.broadcast();
+        if (s.phase === 'reveal') await this.logAnswers(s.qIndex);
         break;
       }
     }
@@ -388,13 +391,13 @@ export class GameRoom extends DurableObject<Env> {
       if (!a) continue; // player was removed while judging
       a.verdict = j.verdict;
       a.by = j.by;
-      a.points = this.pointsFor(a);
     }
+    this.applyPoints(i);
     s.phase = 'reveal';
     await this.save();
     await this.scheduleExpiry();
     this.broadcast();
-    await this.logAnswers(i, Object.keys(qa));
+    await this.logAnswers(i);
   }
 
   private async finish() {
@@ -418,11 +421,24 @@ export class GameRoom extends DurableObject<Env> {
     return a.verdict === 'incorrect' && a.by !== 'host' && a.by !== 'team';
   }
 
-  private pointsFor(a: Answer): number {
-    if (a.verdict !== 'correct') return 0;
+  /**
+   * Place and points for the correct answers to a question: the earliest submission gets one point per team in
+   * the game (locked at Start), the next one fewer, and so on, never below 1. Wrong and missing answers score 0.
+   * `alsoCorrect` ranks that team's answer as if it were correct (what an overrule would earn).
+   */
+  private ranking(qIndex: number, alsoCorrect?: string): Map<string, { place: number; points: number }> {
     const s = this.s!;
-    const frac = Math.max(0, Math.min(1, (s.deadline - a.at) / this.durationMs));
-    return BASE_POINTS + Math.round(SPEED_BONUS * frac);
+    const teams = s.teamCount || Object.keys(s.players).length;
+    const correct = Object.entries(s.answers[qIndex] ?? {})
+      .filter(([pid, a]) => s.players[pid] && (a.verdict === 'correct' || pid === alsoCorrect))
+      .sort((x, y) => x[1].at - y[1].at); // stable: answers that arrived in the same instant keep arrival order
+    return new Map(correct.map(([pid], i) => [pid, { place: i + 1, points: Math.max(1, teams - i) }]));
+  }
+
+  /** Recompute every answer's points for a question from the current rulings. */
+  private applyPoints(qIndex: number) {
+    const places = this.ranking(qIndex);
+    for (const [pid, a] of Object.entries(this.s!.answers[qIndex] ?? {})) a.points = places.get(pid)?.points ?? 0;
   }
 
   private connectedPlayerIds(): Set<string> {
@@ -453,8 +469,9 @@ export class GameRoom extends DurableObject<Env> {
     return rows;
   }
 
-  private async logAnswers(qIndex: number, playerIds: string[]) {
+  private async logAnswers(qIndex: number) {
     const s = this.s!;
+    const playerIds = Object.keys(s.answers[qIndex] ?? {});
     const q = s.questions[qIndex];
     const qa = s.answers[qIndex] ?? {};
     const stmts = playerIds
@@ -484,6 +501,7 @@ export class GameRoom extends DurableObject<Env> {
     const connected = this.connectedPlayerIds();
     const qa = s.answers[s.qIndex] ?? {};
     const showAnswers = s.phase === 'reveal';
+    const places = this.ranking(s.qIndex);
     return {
       type: 'state',
       serverNow: Date.now(),
@@ -501,7 +519,7 @@ export class GameRoom extends DurableObject<Env> {
       answers: showAnswers
         ? Object.entries(qa)
             .filter(([pid]) => s.players[pid])
-            .map(([pid, a]) => ({ playerId: pid, name: s.players[pid].name, text: a.text, verdict: a.verdict, by: a.by, points: a.points }))
+            .map(([pid, a]) => ({ playerId: pid, name: s.players[pid].name, text: a.text, verdict: a.verdict, by: a.by, points: a.points, place: places.get(pid)?.place }))
             .sort((a, b) => order(a.verdict) - order(b.verdict) || b.points - a.points)
         : [],
       leaderboard: s.phase === 'reveal' || s.phase === 'final' ? board : [],
@@ -513,6 +531,7 @@ export class GameRoom extends DurableObject<Env> {
     const me = board.find((r) => r.id === pid);
     const a = s.answers[s.qIndex]?.[pid];
     const reveal = s.phase === 'reveal';
+    const mine = reveal ? this.ranking(s.qIndex).get(pid) : undefined;
     return {
       type: 'state',
       serverNow: Date.now(),
@@ -529,8 +548,9 @@ export class GameRoom extends DurableObject<Env> {
               verdict: reveal || s.phase === 'final' ? a.verdict : undefined,
               by: reveal ? a.by : undefined,
               points: reveal ? a.points : undefined,
-              // Points an overrule would award (what a correct answer at that moment was worth).
-              overrulePoints: reveal && this.canOverrule(a) ? this.pointsFor({ ...a, verdict: 'correct' }) : undefined,
+              place: mine?.place,
+              // Points an overrule would award (the place this answer's submit time would take).
+              overrulePoints: reveal && this.canOverrule(a) ? this.ranking(s.qIndex, pid).get(pid)?.points : undefined,
             }
           : null,
       correctAnswer: reveal ? s.questions[s.qIndex].answer : null,
@@ -569,6 +589,16 @@ export class GameRoom extends DurableObject<Env> {
 
 function order(v?: Verdict) {
   return v === 'pending' ? 0 : v === 'correct' ? 1 : 2;
+}
+
+/** Fisher–Yates shuffle (returns a new array). */
+function shuffle<T>(items: T[]): T[] {
+  const a = [...items];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
 }
 
 function safeJsonArray(s: string): string[] {

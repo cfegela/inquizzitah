@@ -15,9 +15,9 @@ Multiplayer trivia for the Adirondack Land Trust holiday party. On the big scree
 - A refresh on a phone rejoins automatically (the team id is saved per room).
 - Up to 10 teams (one phone per team), with team names up to 30 characters. Late joiners are allowed (they start at 0).
 - 60 seconds per question. The question always runs the full time, so answers are never revealed early; the host can press **End question now** to cut it short.
-- Correct answers score 100 points, plus up to 50 points for speed.
+- Scoring is by place: the first team to answer correctly scores as many points as there were teams when the host pressed **Start game**, the second team one fewer, and so on (never below 1). Wrong or missing answers score 0. A wrong answer doesn't use up a place, and places are settled at the reveal, so the order is by submit time among the correct answers.
 - On the reveal screen the host can click any answer to flip its ruling. Scores update live.
-- A team whose answer was ruled incorrect can tap **Overrule judge** on its phone during the reveal. That counts the answer as correct and awards the points it would have earned (speed bonus included). Once per answer, and not against a ruling the host made; the host can still flip it back.
+- A team whose answer was ruled incorrect can tap **Overrule judge** on its phone during the reveal. That counts the answer as correct and awards the place its submit time earns among the correct answers (teams behind it each drop one place). Once per answer, and not against a ruling the host made; the host can still flip it back.
 - Each question first appears on the big screen and every team's phone with the timer stopped; the host clicks **Start timer** when everyone has read it, and answering opens then.
 - Host keyboard: **Space / Enter / →** starts the game, starts the timer, or goes to the next question.
 - The big screen beeps once a second for the last 10 seconds of each question (browsers only play sound after a click or key press on the page, so the host's **Start game** click turns it on).
