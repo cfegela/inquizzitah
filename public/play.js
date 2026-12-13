@@ -4,6 +4,8 @@ import { $, esc, connect, Countdown, categoryClass, ordinal, roomFromUrl, hostSt
 const sections = ['landing', 'join', 'lobby', 'question', 'judging', 'reveal', 'final', 'fatal'];
 const countdown = new Countdown($('#q-timer'));
 const roomId = roomFromUrl();
+const ROOM_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const LAST_PLAYER = 'alt.lastPlayer'; // { roomId, name }: the game this phone last joined, offered on the landing page
 const STORE = `alt.player.${roomId}`; // { id, name } for this room, so a refresh rejoins automatically
 let conn = null;
 let me = JSON.parse(localStorage.getItem(STORE) || 'null');
@@ -57,6 +59,7 @@ function fatal(title, msg) {
 
 function forget() {
   localStorage.removeItem(STORE);
+  if (JSON.parse(localStorage.getItem(LAST_PLAYER) || 'null')?.roomId === roomId) localStorage.removeItem(LAST_PLAYER);
   me = null;
 }
 
@@ -67,6 +70,7 @@ $('#btn-home').onclick = goHome;
 
 async function showLanding() {
   show('landing');
+  offerRejoin();
   // Offer a way back if this browser is hosting a game that is still running.
   const last = hostStore.last();
   if (last) {
@@ -82,6 +86,18 @@ async function showLanding() {
     hostStore.save(cur.roomId, cur.hostToken);
     offerResume(cur.roomId);
   }
+}
+
+// A team that closed the browser (or backed out) by accident can get back into the game it was playing.
+async function offerRejoin() {
+  const v = JSON.parse(localStorage.getItem(LAST_PLAYER) || 'null');
+  if (!v || !ROOM_ID.test(String(v.roomId))) return;
+  const info = await fetch(`/api/rooms/${v.roomId}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  // Only forget the game when the server says it is gone; a failed request must not lose the way back.
+  if (info && (!info.exists || info.closed)) return localStorage.removeItem(LAST_PLAYER);
+  $('#btn-rejoin').textContent = v.name ? `Return to your game (${v.name})` : 'Return to your game';
+  $('#btn-rejoin').hidden = false;
+  $('#btn-rejoin').onclick = () => location.assign(`/?room=${v.roomId}`);
 }
 
 function offerResume(roomId) {
@@ -147,6 +163,7 @@ async function enterRoom() {
     onFatal: (code) => {
       if (code === CLOSE.kicked) {
         // Keep the saved id: the server refuses it, so scanning the QR code again can't sneak back in.
+        if (JSON.parse(localStorage.getItem(LAST_PLAYER) || 'null')?.roomId === roomId) localStorage.removeItem(LAST_PLAYER);
         fatal('Removed from game', 'The host removed you from this game.');
       } else if (code === CLOSE.ended) {
         forget();
@@ -171,6 +188,7 @@ function onMessage(msg) {
       joined = true;
       me = { id: msg.playerId, name: msg.name };
       localStorage.setItem(STORE, JSON.stringify(me));
+      localStorage.setItem(LAST_PLAYER, JSON.stringify({ roomId, name: me.name })); // lets the landing page offer a way back
       return;
 
     case 'error':
