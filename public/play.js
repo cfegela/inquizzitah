@@ -73,11 +73,20 @@ async function showLanding() {
     const info = await fetch(`/api/rooms/${last.roomId}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     // Only drop the saved game when the server says it is gone. A failed request (bad wifi) must not lose the host's way back.
     if (info && (!info.exists || info.closed)) hostStore.forget(last.roomId);
-    else {
-      $('#btn-resume').hidden = false;
-      $('#btn-resume').onclick = () => location.assign(`/host?room=${last.roomId}`);
-    }
+    else return offerResume(last.roomId);
   }
+  // Nothing usable in this browser's storage (cleared, private window, ...): the server still knows which game
+  // this browser hosts, by its host cookie.
+  const cur = await fetch('/api/hosting', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (cur?.roomId && cur.hostToken) {
+    hostStore.save(cur.roomId, cur.hostToken);
+    offerResume(cur.roomId);
+  }
+}
+
+function offerResume(roomId) {
+  $('#btn-resume').hidden = false;
+  $('#btn-resume').onclick = () => location.assign(`/host?room=${roomId}`);
 }
 
 const openHost = (roomId, hostToken) => {

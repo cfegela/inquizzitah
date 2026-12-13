@@ -14,6 +14,14 @@ interface Current {
  * hosting, so each person can host only one active game at a time.
  */
 export class HostRegistry extends DurableObject<Env> {
+  /** The game this browser is hosting, if it is still open (not ended). Lets the landing page offer a way back. */
+  async current(): Promise<Current | null> {
+    const cur = await this.ctx.storage.get<Current>('current');
+    if (!cur) return null;
+    const info = await this.env.ROOMS.get(this.env.ROOMS.idFromName(cur.roomId)).info();
+    return info.exists && !info.closed ? cur : null;
+  }
+
   /**
    * Create a new room for this host. If the host's previous game is still running, it is only replaced when
    * `replace` is set (that game is ended for everyone); otherwise its id and token come back so the host can return to it.

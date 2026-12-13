@@ -35,6 +35,13 @@ export default {
       return res;
     }
 
+    // The game this browser (by its host cookie) is hosting, so "Return to your game" survives cleared site storage.
+    if (path === '/api/hosting' && req.method === 'GET') {
+      const id = readCookie(req, HOST_COOKIE);
+      const cur = id && ROOM_RE.test(id) ? await env.HOSTS.get(env.HOSTS.idFromName(id)).current() : null;
+      return json(cur ?? { roomId: null });
+    }
+
     if ((m = path.match(/^\/api\/rooms\/([^/]+)(\/qr\.svg)?$/)) && req.method === 'GET') {
       const roomId = m[1].toLowerCase();
       if (!ROOM_RE.test(roomId)) return json({ exists: false }, 404);
