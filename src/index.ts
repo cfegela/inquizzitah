@@ -1,11 +1,13 @@
 import qrcode from 'qrcode-generator';
 import { GameRoom } from './room';
 import { HostRegistry } from './hosts';
+import { parseGameConfig } from './generate';
+import { lookupCoords, lookupZip } from './location';
 
 export { GameRoom, HostRegistry };
 
 const ROOM_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const HOST_COOKIE = 'alt_host'; // anonymous per-browser id: each browser may host one active game at a time
+const HOST_COOKIE = 'inquizzitah_host'; // anonymous per-browser id: each browser may host one active game at a time
 
 export default {
   async fetch(req, env): Promise<Response> {
@@ -13,18 +15,75 @@ export default {
     const path = url.pathname;
     let m: RegExpMatchArray | null;
 
-    // Create a room; the caller becomes its host. One active game per browser: if this browser is already
-    // hosting one, answer 409 with that game (so the host can return to it) unless {replace: true} is sent.
+    // Resolve browser coordinates or a 5-digit ZIP code into a city/region label for the "Local" category.
+    if (path === '/api/location' && req.method === 'GET') {
+      const zip = url.searchParams.get('zip');
+      const lat = url.searchParams.get('lat');
+      const lon = url.searchParams.get('lon');
+      if (zip !== null) {
+        const loc = await lookupZip(zip);
+        if (!loc) return json({ error: 'Could not find that ZIP code. Enter a valid 5-digit US ZIP code.' }, 404);
+        return json(loc);
+      }
+      if (lat !== null && lon !== null) {
+        const loc = await lookupCoords(Number(lat), Number(lon));
+        if (!loc) return json({ error: 'Could not determine location from coordinates.' }, 404);
+        return json(loc);
+      }
+      return json({ error: 'Provide either zip or lat/lon.' }, 400);
+    }
+
+    // Create a room from the Game Setup form.
+    // One active game per browser: if this browser is already hosting one, answer 409 with that game
+    // (so the host can return to it) unless { replace: true } is sent.
     if (path === '/api/rooms' && req.method === 'POST') {
-      const body = (await req.json().catch(() => ({}))) as { replace?: unknown };
+      const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+      // Allow callers to pass raw zip if localLocation wasn't pre-resolved.
+      if (!body.localLocation && typeof body.zip === 'string' && body.zip.trim()) {
+        const resolved = await lookupZip(body.zip);
+        if (resolved) body.localLocation = resolved;
+      }
+      const parsed = parseGameConfig(body);
+      if (!parsed.ok) return json({ error: parsed.error }, 400);
+      const config = parsed.config;
+
+      const name = String(body.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 30);
+      if (config.hostPlays && !name) {
+        return json({ error: 'Please enter a player or team name.' }, 400);
+      }
+
+      const rawPid = typeof body.playerId === 'string' ? body.playerId.trim().slice(0, 64) : '';
+      const hostPlayerId = rawPid.length >= 16 ? rawPid : crypto.randomUUID();
+
       const existing = readCookie(req, HOST_COOKIE);
       const hostId = existing && ROOM_RE.test(existing) ? existing : crypto.randomUUID();
       let res: Response;
       try {
-        const r = await env.HOSTS.get(env.HOSTS.idFromName(hostId)).create(body.replace === true);
+        const r = await env.HOSTS.get(env.HOSTS.idFromName(hostId)).create(
+          body.replace === true,
+          hostPlayerId,
+          config.hostPlays ? name : '',
+          config,
+        );
         res = r.ok
-          ? json({ roomId: r.roomId, hostToken: r.hostToken })
-          : json({ error: "You're already hosting a game.", roomId: r.roomId, hostToken: r.hostToken }, 409);
+          ? json({
+              roomId: r.roomId,
+              hostToken: r.hostToken,
+              playerId: r.hostPlayerId,
+              name: r.hostName,
+              hostPlays: r.hostPlays,
+            })
+          : json(
+              {
+                error: "You're already hosting a game.",
+                roomId: r.roomId,
+                hostToken: r.hostToken,
+                playerId: r.hostPlayerId,
+                name: r.hostName,
+                hostPlays: r.hostPlays,
+              },
+              409,
+            );
       } catch (e) {
         res = json({ error: e instanceof Error ? e.message : 'Could not create a game' }, 500);
       }

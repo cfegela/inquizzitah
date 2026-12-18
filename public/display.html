@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#480a15" />
+  <title>Inquizzitah — Big Screen Display</title>
+  <link rel="icon" href="/inquizzitah-logo.jpg" />
+  <link rel="stylesheet" href="/app.css" />
+</head>
+<body class="display">
+  <div class="connection hidden" id="conn">Reconnecting…</div>
+
+  <div class="display-shell">
+    <header class="display-header">
+      <div class="display-brand">
+        <img class="display-logo" src="/inquizzitah-logo.jpg" alt="Inquizzitah logo" />
+      </div>
+      <div class="display-header-right">
+        <span class="pill display-progress hidden" id="d-meta"></span>
+        <button id="btn-sound" type="button" class="btn btn-secondary btn-sm" title="Toggle countdown sound">
+          🔇 Sound Off
+        </button>
+      </div>
+    </header>
+
+    <main class="display-main">
+      <!-- Unavailable / Ended -->
+      <section class="card landing-card display-gone hidden" id="d-gone">
+        <h2 id="d-gone-title"></h2>
+        <p class="landing-desc" id="d-gone-msg"></p>
+        <button class="btn btn-primary btn-block" type="button" id="d-btn-home">Return to Home</button>
+      </section>
+
+      <!-- Lobby -->
+      <section class="display-panel display-lobby hidden" id="d-lobby">
+        <div class="display-qr-col">
+          <div class="display-qr-card"><img id="d-qr" alt="QR code to join the game" /></div>
+          <div class="display-join-link" id="d-join-link"></div>
+          <div class="gen-banner hidden" id="d-gen-banner">
+            <div class="gen-banner-left">
+              <span class="mini-spinner hidden" id="d-gen-spinner"></span>
+              <span id="d-gen-text"></span>
+            </div>
+          </div>
+        </div>
+        <div class="display-lobby-right">
+          <div class="display-lobby-intro">
+            <h2>Scan to Join</h2>
+            <p class="muted display-lead">Point your phone camera at the QR code, enter your player or team name, and you're in.</p>
+          </div>
+          <div class="display-lobby-head">
+            <h3>Lobby (<span id="d-player-count">0</span>/10)</h3>
+            <span class="lobby-header-sub" id="d-lobby-sub">Players / Teams</span>
+          </div>
+          <div class="display-seats-grid" id="d-seats-grid"></div>
+        </div>
+      </section>
+
+      <!-- Question / Judging -->
+      <section class="display-panel display-q-stage hidden" id="d-question">
+        <div class="display-q-head">
+          <div class="pill-group">
+            <span class="pill" id="d-q-cat"></span>
+            <span class="pill pill-diff" id="d-q-diff"></span>
+          </div>
+          <span class="muted display-q-num" id="d-q-num"></span>
+        </div>
+        <h2 class="display-q-prompt" id="d-q-prompt"></h2>
+        <div class="display-q-foot">
+          <div class="timer" id="d-q-timer">
+            <div class="timer-num">90</div>
+            <div class="timer-track"><div class="timer-fill"></div></div>
+          </div>
+          <div class="display-judging hidden" id="d-judging">
+            <div class="spinner"></div>
+            <div>Judging answers…</div>
+          </div>
+          <div class="display-q-status" id="d-q-status"><span id="d-q-answered"></span></div>
+        </div>
+      </section>
+
+      <!-- Reveal -->
+      <section class="display-reveal hidden" id="d-reveal">
+        <div class="display-panel display-reveal-left">
+          <div class="display-reveal-q" id="d-r-q"></div>
+          <h2 class="display-reveal-answer" id="d-r-answer"></h2>
+          <div class="display-answers" id="d-r-answers"></div>
+        </div>
+        <div class="display-panel display-reveal-right">
+          <h3>Leaderboard</h3>
+          <ol class="board display-board" id="d-r-board"></ol>
+        </div>
+      </section>
+
+      <!-- Round Summary -->
+      <section class="display-panel display-round-summary hidden" id="d-round-summary">
+        <div class="display-rs-head">
+          <span class="pill" id="d-rs-pill"></span>
+          <h2 id="d-rs-title">End of Round 1</h2>
+          <p class="muted" id="d-rs-sub">Standings so far — waiting for host to start the next round…</p>
+        </div>
+        <ol class="board display-board display-rs-board" id="d-rs-board"></ol>
+      </section>
+
+      <!-- Final Results -->
+      <section class="display-final hidden" id="d-final">
+        <div class="display-panel display-final-left">
+          <h2>Final Results</h2>
+          <div class="podium" id="d-podium"></div>
+        </div>
+        <div class="display-panel display-final-right">
+          <h3>Leaderboard</h3>
+          <ol class="board display-board" id="d-f-board"></ol>
+        </div>
+      </section>
+    </main>
+
+    <p class="landing-copyright display-copyright">
+      &copy; 2026 <a href="https://simplah.com" target="_blank" rel="noopener">Simplah Software</a>
+    </p>
+  </div>
+
+  <script type="module" src="/display.js"></script>
+</body>
+</html>

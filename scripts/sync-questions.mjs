@@ -21,4 +21,4 @@ mkdirSync('.wrangler', { recursive: true });
 const file = '.wrangler/questions-sync.sql';
 writeFileSync(file, lines.join('\n') + '\n');
 console.log(`Syncing ${questions.length} questions (${target})…`);
-execFileSync('npx', ['wrangler', 'd1', 'execute', 'alt-trivia', target, '--file', file, '-y'], { stdio: 'inherit' });
+execFileSync('npx', ['wrangler', 'd1', 'execute', 'inquizzitah', target, '--file', file, '-y'], { stdio: 'inherit' });

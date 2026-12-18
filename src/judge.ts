@@ -107,9 +107,9 @@ export async function judgeAnswers(
   return out;
 }
 
-const SYSTEM_PROMPT = `You are the judge for a friendly trivia game at a holiday party.
+const SYSTEM_PROMPT = `You are the judge for a friendly multiplayer trivia game.
 For each player answer, decide whether it should be accepted as correct.
-- Be generous with spelling: misspellings and sound-alike spellings that are clearly attempts at the right answer are correct (for example "lune" for "loon", "Marcey" for "Marcy").
+- Be generous with spelling: misspellings and sound-alike spellings that are clearly attempts at the right answer are correct (for example "Einstien" for "Einstein", "Shakespear" for "Shakespeare").
 - Ignore capitalization, punctuation, word order, abbreviations, articles and prefixes like "Mount"/"Mt."
 - An answer that matches the correct answer or any "also acceptable" answer, or that the judging notes say to accept, is correct.
 - The answer must clearly identify the correct thing. Vague answers, wrong specifics, or hedges that list several different possibilities are incorrect.
@@ -156,9 +156,12 @@ Return {"results":[{"n":1,"correct":true}, ...]} with exactly one entry for each
     },
   });
   const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error('AI timeout')), AI_TIMEOUT_MS));
-  const res = (await Promise.race([run, timeout])) as { response?: unknown };
+  const res = (await Promise.race([run, timeout])) as {
+    response?: unknown;
+    choices?: { message?: { content?: unknown } }[];
+  };
 
-  let parsed: unknown = res?.response;
+  let parsed: unknown = res?.response ?? res?.choices?.[0]?.message?.content;
   if (typeof parsed === 'string') {
     const m = parsed.match(/\{[\s\S]*\}/);
     parsed = m ? JSON.parse(m[0]) : undefined;

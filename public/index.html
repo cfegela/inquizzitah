@@ -1,117 +1,430 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0f172a">
-  <title>ALT Trivia Game</title>
-  <link rel="icon" href="/logo.png">
-  <link rel="stylesheet" href="/app.css">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#480a15" />
+  <title>Inquizzitah — Multiplayer Trivia</title>
+  <link rel="icon" href="/inquizzitah-logo.jpg" />
+  <link rel="stylesheet" href="/app.css" />
 </head>
-<body class="player">
-  <div class="connection" id="conn" hidden>Reconnecting…</div>
+<body>
+  <div class="connection hidden" id="conn">Reconnecting…</div>
 
-  <div class="app" id="app">
-    <header class="app-header">
-      <div class="hero-wrap"><img class="hero-logo" src="/logo.png" alt="Adirondack Land Trust"></div>
-      <h1 class="app-title hero-title" id="hero-title"><span>ALT Trivia Game</span></h1>
-      <div class="user-badge" id="me" hidden>
-        <b id="me-name"></b><span><span class="pts" id="me-score">0</span> pts</span><span id="me-rank"></span>
+  <div id="app">
+    <header>
+      <div class="logo-wrapper">
+        <img
+          src="/inquizzitah-logo.jpg"
+          alt="Inquizzitah logo"
+          class="hero-logo"
+        />
+      </div>
+      <div class="user-badge hidden" id="me">
+        <b id="me-name"></b>
+        <span id="me-score-wrap"><span class="pts" id="me-score">0</span> pts</span>
+        <span id="me-rank"></span>
       </div>
     </header>
 
-    <!-- Landing (no ?room= in the URL) -->
-    <section class="card center" id="landing" hidden>
-      <h2>Host a game</h2>
-      <p class="muted">Start a game on the big screen and teams join by scanning the QR code. No account needed.</p>
-      <button class="btn btn-secondary btn-block" type="button" id="btn-resume" hidden>Return to your game</button>
-      <button class="btn btn-primary btn-block" type="button" id="btn-host">Host a new game</button>
-      <p class="error" id="landing-error"></p>
-    </section>
+    <!-- Alert Notification Area -->
+    <div id="alert-box" class="alert alert-error hidden">
+      <span id="alert-msg"></span>
+      <button id="alert-close" type="button" class="btn btn-secondary alert-close-btn">✕</button>
+    </div>
 
-    <!-- Join (invite link) -->
-    <form class="card center" id="join" hidden>
-      <h2>Join the game</h2>
-      <p class="muted">You've been invited to the <strong>ALT Trivia Game</strong>!</p>
-      <div class="field" style="width:100%">
-        <label for="name">Team name</label>
-        <input id="name" maxlength="30" autocomplete="nickname" enterkeyhint="go" placeholder="e.g. The Loon Lovers" required>
+    <!-- VIEW 1: LANDING / HOME -->
+    <main id="landing-view" class="hidden">
+      <!-- Host Game Card (Default Homepage View) -->
+      <div id="host-card" class="card landing-card">
+        <h2>Host a Game</h2>
+        <p class="landing-desc">
+          Generate a trivia game and get a link to share with friends.<br />
+          No account or login required.
+        </p>
+        <div class="landing-actions">
+          <button id="btn-resume" type="button" class="btn btn-secondary btn-block hidden">
+            Return to Your Game
+          </button>
+          <button id="btn-open-setup" type="button" class="btn btn-primary btn-block">
+            Start New Game
+          </button>
+        </div>
       </div>
-      <button class="btn btn-primary btn-block" type="submit">Join game</button>
-      <p class="error" id="join-error"></p>
-    </form>
 
-    <!-- Lobby -->
-    <section class="card" id="lobby" hidden>
-      <div class="card-head">
-        <h2>Lobby</h2>
-        <span class="muted" id="roster-count"></span>
-      </div>
-      <div class="tiles" id="roster"></div>
-      <p class="muted" style="text-align:center">Waiting for the host to start the game…</p>
-    </section>
-
-    <!-- Question -->
-    <section class="card" id="question" hidden>
-      <div class="card-head">
-        <span class="pill" id="q-cat"></span>
-        <span class="muted" id="q-num"></span>
-      </div>
-      <div class="timer" id="q-timer">
-        <div class="timer-num">90</div>
-        <div class="timer-track"><div class="timer-fill"></div></div>
-      </div>
-      <div class="q-text" id="q-prompt"></div>
-      <form id="answer-form" style="display:grid;gap:.75rem">
-        <textarea id="answer" maxlength="200" placeholder="Type your answer…" autocomplete="off" autocapitalize="sentences" enterkeyhint="send"></textarea>
-        <button class="btn btn-primary btn-block" type="submit">Lock it in</button>
-        <p class="error" id="answer-error"></p>
+      <!-- Join Game Card (Shown when an invite link ?room=UUID is opened) -->
+      <form id="join-card" class="card landing-card hidden">
+        <h2>Join Game</h2>
+        <p class="landing-desc">
+          You've been invited to join a game of <strong>Inquizzitah</strong>!
+        </p>
+        <div class="form-group">
+          <label for="join-player-name">Player or Team Name</label>
+          <input
+            type="text"
+            id="join-player-name"
+            placeholder="Enter your name or team name (e.g. Quiz Wizards)"
+            maxlength="30"
+            autocomplete="off"
+            enterkeyhint="go"
+          />
+        </div>
+        <button id="btn-join-game" type="submit" class="btn btn-success btn-block">
+          Join Game
+        </button>
       </form>
-      <div id="answered" hidden style="display:grid;gap:.5rem">
-        <label>Your answer is locked in</label>
-        <div class="locked" id="locked-text"></div>
-        <p class="muted">The answer is revealed when time runs out.</p>
+    </main>
+
+    <!-- VIEW 1B: GAME SETUP (Between Home and Lobby) -->
+    <main id="setup-view" class="hidden">
+      <form id="setup-form" class="card setup-card">
+        <div class="setup-header">
+          <h2>Game Setup</h2>
+          <p class="muted setup-sub">Configure your game and AI will generate custom trivia questions.</p>
+        </div>
+
+        <!-- Number of Rounds (1-5) -->
+        <div class="setup-group">
+          <div class="setup-label-row">
+            <label>Number of Rounds</label>
+            <span class="setup-summary" id="setup-total-summary">3 rounds · 15 questions</span>
+          </div>
+          <div class="choice-pills cols-5" role="radiogroup" aria-label="Number of Rounds">
+            <label class="choice-pill"><input type="radio" name="rounds" value="1" /><span>1</span></label>
+            <label class="choice-pill"><input type="radio" name="rounds" value="2" /><span>2</span></label>
+            <label class="choice-pill"><input type="radio" name="rounds" value="3" checked /><span>3</span></label>
+            <label class="choice-pill"><input type="radio" name="rounds" value="4" /><span>4</span></label>
+            <label class="choice-pill"><input type="radio" name="rounds" value="5" /><span>5</span></label>
+          </div>
+        </div>
+
+        <!-- Questions per Round (5-10) -->
+        <div class="setup-group">
+          <label>Questions per Round</label>
+          <div class="choice-pills cols-6" role="radiogroup" aria-label="Questions per Round">
+            <label class="choice-pill"><input type="radio" name="questionsPerRound" value="5" checked /><span>5</span></label>
+            <label class="choice-pill"><input type="radio" name="questionsPerRound" value="6" /><span>6</span></label>
+            <label class="choice-pill"><input type="radio" name="questionsPerRound" value="7" /><span>7</span></label>
+            <label class="choice-pill"><input type="radio" name="questionsPerRound" value="8" /><span>8</span></label>
+            <label class="choice-pill"><input type="radio" name="questionsPerRound" value="9" /><span>9</span></label>
+            <label class="choice-pill"><input type="radio" name="questionsPerRound" value="10" /><span>10</span></label>
+          </div>
+        </div>
+
+        <!-- Categories Checkboxes -->
+        <div class="setup-group">
+          <label>Categories</label>
+          <div class="check-grid" id="setup-categories">
+            <label class="check-tile"><input type="checkbox" name="categories" value="History" checked /><span>History</span></label>
+            <label class="check-tile"><input type="checkbox" name="categories" value="Geography" checked /><span>Geography</span></label>
+            <label class="check-tile"><input type="checkbox" name="categories" value="Science" checked /><span>Science</span></label>
+            <label class="check-tile"><input type="checkbox" name="categories" value="Current Events" checked /><span>Current Events</span></label>
+            <label class="check-tile"><input type="checkbox" name="categories" value="Music & Film" checked /><span>Music &amp; Film</span></label>
+            <label class="check-tile"><input type="checkbox" name="categories" value="Local" id="cat-local" /><span>Local</span></label>
+          </div>
+
+          <!-- Local location status / ZIP code prompt (shown when Local is checked) -->
+          <div id="local-location-box" class="local-box hidden">
+            <div id="local-detecting" class="local-row hidden">
+              <span class="mini-spinner"></span>
+              <span>Detecting your location…</span>
+            </div>
+            <div id="local-resolved" class="local-row hidden">
+              <span class="local-resolved-text">📍 <strong id="local-label"></strong></span>
+              <button id="btn-change-zip" type="button" class="btn-link">Use ZIP code</button>
+            </div>
+            <div id="local-zip-prompt" class="local-zip-prompt hidden">
+              <p class="local-zip-hint" id="local-zip-hint">Couldn't get your location. Enter a 5-digit ZIP code for Local trivia:</p>
+              <div class="local-zip-row">
+                <input
+                  type="text"
+                  id="setup-zip"
+                  inputmode="numeric"
+                  pattern="[0-9]*"
+                  maxlength="5"
+                  placeholder="ZIP code (e.g. 12946)"
+                  autocomplete="postal-code"
+                />
+                <button id="btn-zip-lookup" type="button" class="btn btn-secondary">Set</button>
+              </div>
+              <p class="error" id="local-zip-error"></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Difficulty Checkboxes -->
+        <div class="setup-group">
+          <label>Difficulty</label>
+          <div class="check-grid cols-3" id="setup-difficulties">
+            <label class="check-tile"><input type="checkbox" name="difficulties" value="Easy" /><span>Easy</span></label>
+            <label class="check-tile"><input type="checkbox" name="difficulties" value="Normal" checked /><span>Normal</span></label>
+            <label class="check-tile"><input type="checkbox" name="difficulties" value="Hard" /><span>Hard</span></label>
+          </div>
+        </div>
+
+        <!-- Host Mode Radio Buttons -->
+        <div class="setup-group">
+          <label>Host Participation</label>
+          <div class="radio-cards" role="radiogroup" aria-label="Host Participation">
+            <label class="radio-card">
+              <input type="radio" name="hostMode" value="play" checked />
+              <span class="radio-card-body">
+                <strong>Host will play</strong>
+                <small>Take Slot 1 and answer questions alongside everyone</small>
+              </span>
+            </label>
+            <label class="radio-card">
+              <input type="radio" name="hostMode" value="moderate" />
+              <span class="radio-card-body">
+                <strong>Host will not play</strong>
+                <small>Run the game as moderator with all 10 slots open</small>
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Host Name (Shown only when Host will play) -->
+        <div class="form-group setup-host-name" id="setup-host-name-group">
+          <label for="setup-host-name">Your Player or Team Name</label>
+          <input
+            type="text"
+            id="setup-host-name"
+            placeholder="e.g. Quiz Wizards"
+            maxlength="30"
+            autocomplete="off"
+          />
+        </div>
+
+        <div class="actions-row setup-actions">
+          <button id="btn-setup-back" type="button" class="btn btn-secondary">Back</button>
+          <button id="btn-setup-submit" type="submit" class="btn btn-primary">Generate Game</button>
+        </div>
+      </form>
+    </main>
+
+    <!-- VIEW 2: GAME LOBBY (Matches houseflippah, with up to 10 player/team rows) -->
+    <main id="lobby-view" class="hidden">
+      <div class="card lobby-card">
+        <div class="lobby-header">
+          <h2>Lobby (<span id="player-count">0</span>/10)</h2>
+          <span class="lobby-header-sub" id="lobby-header-sub">Players / Teams</span>
+        </div>
+
+        <!-- AI Question Generation Status -->
+        <div id="lobby-gen-status" class="gen-banner hidden">
+          <div class="gen-banner-left">
+            <span id="lobby-gen-spinner" class="mini-spinner hidden"></span>
+            <span id="lobby-gen-text"></span>
+          </div>
+          <button id="btn-retry-gen" type="button" class="btn btn-secondary btn-sm hidden">Retry</button>
+        </div>
+
+        <!-- 10 Player/Team Rows (Slots 1-10) -->
+        <div class="seats-list" id="seats-list">
+          <!-- Dynamically populated 10 rows -->
+        </div>
+
+        <!-- Lobby Action Buttons -->
+        <div class="lobby-actions-container">
+          <!-- Host Controls: 4 buttons (2x2 on mobile, 4-across on desktop) -->
+          <div id="host-invite-controls" class="lobby-buttons-grid hidden">
+            <button id="btn-copy-link" type="button" class="btn btn-secondary btn-lobby">
+              Invite Link
+            </button>
+            <button id="btn-show-qr" type="button" class="btn btn-secondary btn-lobby">
+              QR Code
+            </button>
+            <a id="btn-host-display" href="/display" target="_blank" rel="noopener" class="btn btn-secondary btn-lobby">
+              Host Display
+            </a>
+            <button id="btn-start-game" type="button" class="btn btn-primary btn-lobby" disabled>
+              Start Game
+            </button>
+          </div>
+          <p id="lobby-host-hint" class="lobby-host-hint hidden"></p>
+
+          <!-- Non-Host Controls -->
+          <div id="lobby-wait-msg" class="lobby-wait-msg hidden">
+            Waiting for host to start the game...
+          </div>
+        </div>
       </div>
-    </section>
 
-    <!-- Judging -->
-    <section class="card center" id="judging" hidden>
-      <div class="spinner"></div>
-      <h2>Judging answers…</h2>
-    </section>
-
-    <!-- Reveal -->
-    <section class="card center" id="reveal" hidden>
-      <div class="result-mark" id="r-mark"></div>
-      <h2 id="r-title"></h2>
-      <div class="big-pts" id="r-pts"></div>
-      <p class="muted" id="r-yours"></p>
-      <button class="btn btn-secondary btn-block" type="button" id="btn-overrule" hidden>Overrule judge</button>
-      <div style="display:grid;gap:.35rem">
-        <label>The answer</label>
-        <div class="answer-reveal" id="r-answer"></div>
+      <div class="lobby-bottom-bar">
+        <button id="btn-lobby-end" type="button" class="btn btn-danger hidden">End Game</button>
+        <button id="btn-lobby-leave" type="button" class="btn-link hidden">Leave Game</button>
       </div>
-    </section>
+    </main>
 
-    <!-- Final -->
-    <section class="card center" id="final" hidden>
-      <div class="result-mark" id="f-mark"></div>
-      <h2 id="f-title"></h2>
-      <div class="big-pts" id="f-pts"></div>
-      <ol class="board" id="f-board"></ol>
-    </section>
+    <!-- VIEW 3: ACTIVE GAME -->
+    <main id="game-view" class="hidden">
+      <!-- Question -->
+      <section class="card game-card hidden" id="question-view">
+        <div class="card-head">
+          <div class="pill-group">
+            <span class="pill" id="q-cat"></span>
+            <span class="pill pill-diff" id="q-diff"></span>
+          </div>
+          <span class="muted" id="q-num"></span>
+        </div>
+        <div class="timer" id="q-timer">
+          <div class="timer-num">90</div>
+          <div class="timer-track"><div class="timer-fill"></div></div>
+        </div>
+        <div class="q-text" id="q-prompt"></div>
 
-    <!-- Fatal: room not found, ended, removed, etc. -->
-    <section class="card center" id="fatal" hidden>
-      <h2 id="fatal-title"></h2>
-      <p class="muted" id="fatal-msg"></p>
-      <button class="btn btn-primary btn-block" type="button" id="btn-home">Back to home</button>
-    </section>
+        <!-- Playing user answer area -->
+        <form id="answer-form" class="answer-form">
+          <textarea
+            id="answer"
+            maxlength="200"
+            placeholder="Type your answer…"
+            autocomplete="off"
+            autocapitalize="sentences"
+            enterkeyhint="send"
+          ></textarea>
+          <button class="btn btn-primary btn-block" type="submit">Lock It In</button>
+          <p class="error" id="answer-error"></p>
+        </form>
+        <div id="answered" class="answered-box hidden">
+          <label>Your answer is locked in</label>
+          <div class="locked" id="locked-text"></div>
+          <p class="muted">The answer is revealed when time runs out.</p>
+        </div>
+
+        <!-- Moderator-only notice during question -->
+        <div id="moderator-question-box" class="moderator-box hidden">
+          <strong>Moderator Mode</strong>
+          <span class="muted">Waiting for players to lock in their answers.</span>
+        </div>
+
+        <!-- Host controls during question -->
+        <div id="host-question-bar" class="host-bar hidden">
+          <span class="muted" id="q-answered"></span>
+          <button id="btn-end-question" type="button" class="btn btn-secondary">End Question Now</button>
+        </div>
+      </section>
+
+      <!-- Judging -->
+      <section class="card game-card center hidden" id="judging-view">
+        <div class="spinner"></div>
+        <h2>Judging answers…</h2>
+        <p class="muted">Evaluating submissions and tallying scores.</p>
+      </section>
+
+      <!-- Reveal -->
+      <section class="card game-card hidden" id="reveal-view">
+        <div class="reveal-summary center">
+          <div id="r-player-result" class="reveal-player-result center">
+            <div class="result-mark" id="r-mark"></div>
+            <h2 id="r-title"></h2>
+            <div class="big-pts" id="r-pts"></div>
+            <p class="muted" id="r-yours"></p>
+            <button class="btn btn-secondary btn-block hidden" type="button" id="btn-overrule">Overrule Judge</button>
+          </div>
+          <div class="answer-reveal-box">
+            <label>The Answer</label>
+            <div class="answer-reveal" id="r-answer"></div>
+          </div>
+        </div>
+
+        <div class="reveal-section" id="r-answers-wrap">
+          <div class="section-head">
+            <h3>Submitted Answers</h3>
+            <span class="muted small" id="r-answers-hint"></span>
+          </div>
+          <div class="answers" id="r-answers"></div>
+        </div>
+
+        <div class="reveal-section">
+          <h3>Leaderboard</h3>
+          <ol class="board" id="r-board"></ol>
+        </div>
+
+        <div id="host-reveal-bar" class="host-bar hidden">
+          <button id="btn-next-question" type="button" class="btn btn-primary btn-block">Next Question</button>
+        </div>
+      </section>
+
+      <!-- Round Summary (Between Rounds) -->
+      <section class="card game-card center hidden" id="round-summary-view">
+        <div class="result-mark">🏅</div>
+        <span class="pill" id="rs-pill"></span>
+        <h2 id="rs-title">End of Round 1</h2>
+        <p class="muted" id="rs-sub">Standings so far</p>
+        <ol class="board" id="rs-board"></ol>
+        <div id="rs-host-controls" class="round-summary-actions hidden">
+          <button id="btn-next-round" type="button" class="btn btn-primary btn-block">Start Round 2</button>
+          <button id="btn-rs-retry" type="button" class="btn btn-secondary btn-block hidden">Retry Question Generation</button>
+        </div>
+        <p id="rs-wait-msg" class="muted hidden"></p>
+      </section>
+
+      <!-- Final -->
+      <section class="card game-card center hidden" id="final-view">
+        <div class="result-mark" id="f-mark"></div>
+        <h2 id="f-title"></h2>
+        <div class="big-pts" id="f-pts"></div>
+        <ol class="board" id="f-board"></ol>
+        <div class="final-actions">
+          <button id="btn-close-final" type="button" class="btn btn-primary btn-block hidden">Close Game</button>
+          <button id="btn-final-home" type="button" class="btn btn-secondary btn-block hidden">Return to Home</button>
+        </div>
+      </section>
+
+      <!-- Bottom Game Actions -->
+      <div class="game-bottom-bar" id="game-bottom-bar">
+        <button id="btn-game-end" type="button" class="btn btn-danger hidden">End Game</button>
+        <button id="btn-game-leave" type="button" class="btn-link hidden">Leave Game</button>
+      </div>
+    </main>
+
+    <!-- VIEW 4: FATAL / ENDED -->
+    <main id="fatal-view" class="hidden">
+      <div class="card landing-card">
+        <h2 id="fatal-title"></h2>
+        <p class="landing-desc" id="fatal-msg"></p>
+        <button id="btn-home" type="button" class="btn btn-primary btn-block">Return to Home</button>
+      </div>
+    </main>
 
     <footer class="app-footer">
-      <button class="btn-link" type="button" id="btn-leave" hidden>Leave game</button>
-      <p class="copyright">&copy; 2026 <a href="https://simplah.com" target="_blank" rel="noopener">Simplah Software</a></p>
+      <p class="landing-copyright">&copy; 2026 <a href="https://simplah.com" target="_blank" rel="noopener">Simplah Software</a></p>
     </footer>
+  </div>
+
+  <!-- QR Code Modal (Matches houseflippah) -->
+  <div id="qr-modal" class="modal-overlay hidden">
+    <div class="modal-card modal-center" role="dialog" aria-modal="true" aria-labelledby="qr-modal-title">
+      <h3 id="qr-modal-title">Scan to Join Game</h3>
+      <p class="muted modal-sub">
+        Scan with any phone camera to join this room instantly.
+      </p>
+      <div class="qr-frame">
+        <img id="qr-img" alt="QR code to join this room" />
+      </div>
+      <button id="btn-close-qr" type="button" class="btn btn-secondary btn-block">
+        Close
+      </button>
+    </div>
+  </div>
+
+  <!-- End Game Confirmation Modal (Matches houseflippah) -->
+  <div id="end-game-modal" class="modal-overlay hidden">
+    <div class="modal-card modal-center" role="dialog" aria-modal="true" aria-labelledby="end-game-title">
+      <h3 id="end-game-title" class="danger">End Game?</h3>
+      <p class="muted modal-sub" id="end-game-msg">
+        Are you sure you want to end the game? This will close the room and return all players to the home screen.
+      </p>
+      <div class="actions-row modal-actions-row">
+        <button id="btn-cancel-end-game" type="button" class="btn btn-secondary">
+          Cancel
+        </button>
+        <button id="btn-confirm-end-game" type="button" class="btn btn-danger">
+          End Game
+        </button>
+      </div>
+    </div>
   </div>
 
   <script type="module" src="/play.js"></script>

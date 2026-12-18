@@ -1,49 +1,31 @@
-# ALT Trivia Game
+# Inquizzitah
 
-**Live:** https://alttrivia.org. It's also at https://alt-trivia.cfegela.workers.dev.
+Multiplayer trivia on Cloudflare Workers, Durable Objects, D1, and Workers AI.
 
-Multiplayer trivia for the Adirondack Land Trust holiday party. On the big screen, open alttrivia.org and click **Host a new game**. That creates a room and opens the host screen (`/host?room=<id>`) with a QR code and invite link. Teams scan the QR code (or open the link), enter a team name, wait in the lobby, and type free-text answers, which Workers AI judges.
+Open the app, click **Start New Game**, and configure your game on the **Game Setup** page:
+- **Number of rounds** (1–5) and **questions per round** (5–10)
+- **Categories** (History, Geography, Science, Current Events, Music & Film, Local — uses browser geolocation with ZIP code fallback)
+- **Difficulty** (Easy, Normal, Hard)
+- **Host participation** (**Host will play** in Slot 1, or **Host will not play** as moderator with all 10 slots open)
 
-- **Worker + static assets**: `public/` holds the team phone page (`index.html`) and the host screen (`host.html`).
-- **Durable Objects**: `GameRoom` (`src/room.ts`) is one room per game, keyed by its id. It holds live game state and the WebSockets, and runs the question timer (90 seconds, `QUESTION_SECONDS` in `wrangler.jsonc`) as an alarm; the server clock is authoritative. `HostRegistry` (`src/hosts.ts`) is one per host browser and remembers the game it's hosting.
-- **D1**: question bank, plus a log of games, answers and final results.
-- **Workers AI** (`src/judge.ts`): exact and near-exact matches against `accepted` are scored instantly. Everything else goes to the AI in one batched call per question. If the AI fails, answers are marked "needs ruling" and the host clicks to decide.
+Submitting the form opens the lobby immediately so the host can share the **Invite Link** or **QR Code** while Workers AI generates each round in the background (fetching fresh BBC & NPR RSS headlines for **Current Events**). Between rounds, everyone sees a **Round Summary & Leaderboard** before the host starts the next round.
 
-## Game rules
-- **Rooms:** anyone can host; each game is its own room, so games never block each other. Each browser can host one active game at a time (tracked with an anonymous cookie); hosting again offers to return to the current game or end it and start a new one. The host token is saved in that browser, so the host screen survives a refresh, and the landing page offers **Return to your game**.
-- **Ending:** the host can press **End game** at any time. Mid-game it jumps straight to the final results on the big screen and every phone (answers to a question that hasn't been judged yet don't count); then **Close game** sends everyone to a "Game over" card with a button back home. In the lobby, **End game** just closes the room. Teams can **Leave game** from their phone and rejoin later from the invite link as the same team. A team the host removes can't rejoin from that phone. Rooms are wiped automatically 24 hours after their last activity.
-- A refresh on a phone rejoins automatically (the team id is saved per room).
-- Up to 10 teams (one phone per team), with team names up to 30 characters. Late joiners are allowed (they start at 0).
-- 90 seconds per question. The question always runs the full time, so answers are never revealed early; the host can press **End question now** to cut it short.
-- Correct answers score 100 points, plus up to 50 points for speed.
-- On the reveal screen the host can click any answer to flip its ruling. Scores update live.
-- A team whose answer was ruled incorrect can tap **Overrule judge** on its phone during the reveal. That counts the answer as correct and awards the points it would have earned (speed bonus included). Once per answer, and not against a ruling the host made; the host can still flip it back.
-- Host keyboard: **Space / Enter / →** starts the game or goes to the next question.
-- The big screen beeps once a second for the last 10 seconds of each question (browsers only play sound after a click or key press on the page, so the host's **Start game** click turns it on).
-
-## Questions
-Edit `questions.json` (`accepted` = alternate spellings for instant matching; `notes` = guidance for the AI judge), then:
-```sh
-npm run questions:local    # local dev DB
-npm run questions:remote   # production DB
-```
-Games that are already running keep the questions they started with.
+- **Worker + static assets**: `public/` holds the unified frontend (`index.html`, `play.js`, `common.js`, `app.css`, and `inquizzitah-logo.jpg`).
+- **Workers AI (`src/generate.ts` & `src/judge.ts`)**: generates custom round-by-round trivia questions and judges submitted free-text answers in batched calls, with host ruling overrides and player/team overrule support.
+- **Durable Objects**: `GameRoom` (`src/room.ts`) manages live game state, seats 1–10, background generation, WebSockets, and question timer alarms. `HostRegistry` (`src/hosts.ts`) tracks one active hosted game per browser.
+- **D1 (`inquizzitah`)**: logs games, answers, and final results (completely separate from `alt-trivia`).
 
 ## Local dev
 ```sh
 npm install
-npm run db:migrate:local && npm run questions:local
-npm run dev                # http://localhost:8787
-npm run bots -- --players 10   # load test: 10 bots play a full game
+npm run db:migrate:local
+npm run dev                      # http://localhost:8787
+npm run bots -- --players 4 --rounds 2 --qpr 5
+npm run bots -- --players 4 --rounds 1 --qpr 5 --moderator
 ```
-Workers AI always calls Cloudflare, even in local dev, so local testing uses a small amount of AI usage.
 
 ## Deploy
-The D1 database (`alt-trivia`) and the custom domain (`alttrivia.org`, in `wrangler.jsonc`) are already set up. To ship changes:
+Infrastructure is configured for the `inquizzitah` Worker and `inquizzitah` D1 database (`workers.dev`), leaving `alt-trivia` untouched:
 ```sh
 npm run deploy
-npm run db:migrate:remote        # only when migrations/ changes
-npm run questions:remote         # only when questions.json changes
 ```
-
-To set up a fresh Cloudflare account instead: run `npx wrangler d1 create alt-trivia`, put the new `database_id` into `wrangler.jsonc`, then run the migrate, questions and deploy steps above.

@@ -1,15 +1,14 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "alt-trivia",
+  "name": "inquizzitah",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "observability": { "enabled": true },
 
-  // Custom domain (Cloudflare manages DNS + certificate). workers.dev stays enabled as a fallback.
-  "routes": [{ "pattern": "alttrivia.org", "custom_domain": true }],
+  // Deployed to workers.dev for now (alt-trivia and alttrivia.org stay untouched).
   "workers_dev": true,
 
-  // Static front end (host screen + player pages). The Worker only runs first for API + WebSocket routes.
+  // Static front end. The Worker only runs first for API + WebSocket routes.
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
@@ -20,8 +19,8 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "alt-trivia",
-      "database_id": "b34e648f-3aca-4efb-a2b4-e2ff027e665e",
+      "database_name": "inquizzitah",
+      "database_id": "16f469c0-1ca1-4063-aaa3-a5bdda1a2656",
       "migrations_dir": "migrations"
     }
   ],

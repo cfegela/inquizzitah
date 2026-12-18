@@ -1,4 +1,4 @@
-// Shared helpers for the host screen and player phones.
+// Shared helpers for Inquizzitah.
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -6,11 +6,12 @@ export function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
 
+/** Deterministic subtle category pill accent class for any trivia category. */
 export function categoryClass(cat) {
-  const c = String(cat || '').toLowerCase();
-  if (c.startsWith('geo')) return 'cat-geology';
-  if (c.startsWith('flora') || c.includes('fauna')) return 'cat-flora';
-  return 'cat-history';
+  const s = String(cat || '').toLowerCase();
+  let hash = 0;
+  for (let i = 0; i < s.length; i++) hash = (hash * 31 + s.charCodeAt(i)) | 0;
+  return `cat-${Math.abs(hash) % 4}`;
 }
 
 /** WebSocket close codes sent by the server (mirror of CLOSE in src/room.ts). */
@@ -24,20 +25,35 @@ export function roomFromUrl() {
   return ROOM_RE.test(id) ? id : null;
 }
 
-/** Host tokens are kept per room, plus a pointer to the most recent room this browser created. */
+/** Saved host credentials per room, plus pointer to the most recent room this browser created. */
 export const hostStore = {
-  token: (roomId) => localStorage.getItem(`alt.host.${roomId}`),
-  save(roomId, token) {
-    localStorage.setItem(`alt.host.${roomId}`, token);
-    localStorage.setItem('alt.lastHost', JSON.stringify({ roomId, at: Date.now() }));
+  get(roomId) {
+    try {
+      const v = JSON.parse(localStorage.getItem(`inquizzitah.host.${roomId}`) || 'null');
+      return v && v.hostToken && v.playerId ? v : null;
+    } catch {
+      return null;
+    }
+  },
+  save(roomId, hostToken, playerId, name, hostPlays = true) {
+    localStorage.setItem(`inquizzitah.host.${roomId}`, JSON.stringify({ hostToken, playerId, name, hostPlays }));
+    localStorage.setItem('inquizzitah.lastHost', JSON.stringify({ roomId, at: Date.now() }));
   },
   last() {
-    const v = JSON.parse(localStorage.getItem('alt.lastHost') || 'null');
-    return v && ROOM_RE.test(v.roomId) && hostStore.token(v.roomId) ? v : null;
+    try {
+      const v = JSON.parse(localStorage.getItem('inquizzitah.lastHost') || 'null');
+      return v && ROOM_RE.test(v.roomId) && hostStore.get(v.roomId) ? v : null;
+    } catch {
+      return null;
+    }
   },
   forget(roomId) {
-    localStorage.removeItem(`alt.host.${roomId}`);
-    if (JSON.parse(localStorage.getItem('alt.lastHost') || 'null')?.roomId === roomId) localStorage.removeItem('alt.lastHost');
+    localStorage.removeItem(`inquizzitah.host.${roomId}`);
+    try {
+      if (JSON.parse(localStorage.getItem('inquizzitah.lastHost') || 'null')?.roomId === roomId) {
+        localStorage.removeItem('inquizzitah.lastHost');
+      }
+    } catch {}
   },
 };
 
@@ -94,18 +110,20 @@ export function connect(path, { onMessage, onStatus, onFatal }) {
   }
 
   // Phones drop sockets when the screen locks; reconnect right away when they come back.
-  document.addEventListener('visibilitychange', () => {
+  const onVis = () => {
     if (document.visibilityState === 'visible' && !stopped && (!ws || ws.readyState > WebSocket.OPEN)) {
       delay = 500;
       open();
     }
-  });
+  };
+  document.addEventListener('visibilitychange', onVis);
 
   open();
   return {
     send,
     stop() {
       stopped = true;
+      document.removeEventListener('visibilitychange', onVis);
       clearTimeout(retryTimer);
       clearInterval(pingTimer);
       ws?.close();
@@ -114,8 +132,8 @@ export function connect(path, { onMessage, onStatus, onFatal }) {
 }
 
 /**
- * Countdown number + shrinking bar that fades green → yellow → red. Server time is authoritative.
- * `onFinalSecond(secs)` is called once for each of the last 10 seconds (10, 9, … 1).
+ * Countdown number + shrinking bar that fades green -> amber -> red. Server time is authoritative.
+ * `onFinalSecond(secs)` is called once for each of the last 10 seconds (10, 9, ... 1).
  */
 export class Countdown {
   constructor(root, { onFinalSecond } = {}) {
@@ -133,14 +151,13 @@ export class Countdown {
       const frac = Math.min(1, remaining / durationMs);
       const secs = Math.ceil(remaining / 1000);
       if (secs !== lastSecs) {
-        // Skip the second we start on, so reloading the page mid-countdown doesn't beep immediately.
         if (lastSecs !== null && secs >= 1 && secs <= 10) this.onFinalSecond?.(secs);
         lastSecs = secs;
       }
       this.num.textContent = secs;
       this.num.classList.toggle('urgent', secs <= 10 && secs > 0);
       this.fill.style.width = `${frac * 100}%`;
-      this.fill.style.background = `hsl(${Math.round(120 * frac)} 78% 44%)`;
+      this.fill.style.background = `hsl(${Math.round(120 * frac)} 76% 45%)`;
       if (remaining > 0) this.raf = requestAnimationFrame(tick);
     };
     tick();
@@ -160,12 +177,12 @@ export class Countdown {
 
 let audio = null;
 
-/** Browsers only allow sound after a click or key press; call this from one (e.g. a pointerdown listener). */
+/** Browsers only allow sound after a click or key press; call this from one. */
 export function unlockAudio() {
   const Ctx = window.AudioContext || window.webkitAudioContext;
   if (!Ctx) return;
   audio ??= new Ctx();
-  if (audio.state === 'suspended') audio.resume();
+  if (audio.state === 'suspended') audio.resume().catch(() => {});
 }
 
 /** A short beep. Silent until unlockAudio() has run from a user gesture. */
@@ -177,7 +194,7 @@ export function beep(freq = 880, ms = 140) {
   osc.type = 'sine';
   osc.frequency.value = freq;
   gain.gain.setValueAtTime(0.0001, t);
-  gain.gain.exponentialRampToValueAtTime(0.35, t + 0.01);
+  gain.gain.exponentialRampToValueAtTime(0.3, t + 0.01);
   gain.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000);
   osc.connect(gain).connect(audio.destination);
   osc.start(t);
@@ -193,10 +210,10 @@ export function confirmModal({ title, message, confirmText = 'Confirm', cancelTe
     const overlay = document.createElement('div');
     overlay.className = 'modal-overlay';
     overlay.innerHTML = `
-      <div class="modal-card" role="dialog" aria-modal="true">
+      <div class="modal-card" role="dialog" aria-modal="true" style="text-align:center;">
         <h3 class="${danger ? 'danger' : ''}">${esc(title)}</h3>
         <p class="muted">${esc(message)}</p>
-        <div class="modal-actions">
+        <div class="actions-row modal-actions-row">
           <button type="button" class="btn btn-secondary" data-act="no">${esc(cancelText)}</button>
           <button type="button" class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-act="yes">${esc(confirmText)}</button>
         </div>
@@ -208,7 +225,7 @@ export function confirmModal({ title, message, confirmText = 'Confirm', cancelTe
     };
     const onKey = (e) => {
       if (e.key === 'Escape') done(null);
-      e.stopPropagation(); // keep host keyboard shortcuts from firing behind the dialog
+      e.stopPropagation();
     };
     overlay.addEventListener('click', (e) => {
       if (e.target === overlay) done(null);
